@@ -11,6 +11,7 @@
   <img src="https://img.shields.io/badge/Dependencies-Zero-ff2e97?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/Docker-Unix%20Socket-00d4ff?style=for-the-badge&logo=docker&logoColor=060712" alt="Docker Support" />
   <img src="https://img.shields.io/badge/Theme-Dark%20Pink%20%26%20Blue-ff2e97?style=for-the-badge" alt="Dark Pink & Blue Theme" />
+  <img src="https://img.shields.io/badge/Built%20with-Antigravity%20%7C%20Gemini%204%20Neon-00d4ff?style=for-the-badge" alt="Built with Antigravity Gemini 4 Neon" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-a855f7?style=for-the-badge" alt="MIT License" /></a>
 </p>
 
@@ -194,3 +195,9 @@ Sentinel/
 ## 📄 License
 
 Distributed under the **MIT License**. See [`LICENSE`](./LICENSE) for details.
+
+---
+
+<div align="center">
+  <sub>Built with <strong>Antigravity</strong> powered by <strong>Gemini 4 Neon</strong>.</sub>
+</div>
