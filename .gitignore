@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Runtime state, credentials & private configs (NEVER commit!)
+auth.json
+.sessions.json
+auth_audit.json
+notifications_config.json
+alerts_config.json
+alerts_history.json
+uptime_monitors.json
+uptime_history.json
+backups_config.json
+power_config.json
+power_history.json
+
+# OS / Editor
+.DS_Store
+*.swp
+*.tmp*
+.vscode/
+.idea/
