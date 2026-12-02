@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTINEL // System Observatory</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff2e97'/%3E%3Cstop offset='100%25' stop-color='%2300d4ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070914'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='url(%23g)' stroke-width='3.5'/%3E%3Cpath d='M16 32h8l4-10 8 20 4-10h8' fill='none' stroke='url(%23g)' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-pink"></div>
+    <div class="orb orb-blue"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Mobile Drawer Backdrop -->
+    <div class="sidebar-backdrop hidden" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="34" height="34">
+            <defs>
+              <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ff2e97" />
+                <stop offset="100%" stop-color="#00d4ff" />
+              </linearGradient>
+            </defs>
+            <polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="none" stroke="url(#brandGrad)" stroke-width="2.4" />
+            <path d="M9 20h5l3-7 6 14 3-7h5" fill="none" stroke="url(#brandGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">SENTINEL</span>
+          <span class="brand-sub">SYS // OBSERVATORY</span>
+        </div>
+        <button class="btn btn-ghost btn-xs sidebar-close-btn" id="btn-sidebar-close" aria-label="Close menu">&times;</button>
+      </div>
+
+      <nav class="nav-menu" aria-label="Main navigation">
+        <a href="/" class="nav-item active" data-route="monitor">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </span>
+          <span class="nav-label">System Monitor</span>
+          <span class="nav-badge badge-pink" id="nav-cpu-badge">--%</span>
+        </a>
+
+        <a href="/terminal" class="nav-item" data-route="terminal">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 17 10 11 4 5"></polyline>
+              <line x1="12" y1="19" x2="20" y2="19"></line>
+            </svg>
+          </span>
+          <span class="nav-label">Linux Terminal</span>
+          <span class="nav-dot" id="nav-term-dot" title="Terminal status"></span>
+        </a>
+
+        <a href="/docker" class="nav-item" data-route="docker">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+              <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+          </span>
+          <span class="nav-label">Docker Fleet</span>
+          <span class="nav-badge badge-blue" id="nav-docker-badge">0</span>
+        </a>
+
+        <div class="nav-section-label mono">OBSERVABILITY</div>
+
+        <a href="/logs" class="nav-item" data-route="logs">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="8" y1="13" x2="16" y2="13"></line>
+              <line x1="8" y1="17" x2="13" y2="17"></line>
+            </svg>
+          </span>
+          <span class="nav-label">Logs Visualizer</span>
+        </a>
+
+        <a href="/uptime" class="nav-item" data-route="uptime">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </span>
+          <span class="nav-label">Service Uptime</span>
+          <span class="nav-badge badge-blue" id="nav-uptime-badge">--</span>
+        </a>
+
+        <a href="/alerts" class="nav-item" data-route="alerts">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+          </span>
+          <span class="nav-label">Alert Center</span>
+          <span class="nav-badge badge-pink hidden" id="nav-alerts-badge">0</span>
+        </a>
+
+        <a href="/security" class="nav-item" data-route="security">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+          </span>
+          <span class="nav-label">Security Watch</span>
+          <span class="nav-badge badge-blue" id="nav-sec-badge">--</span>
+        </a>
+
+        <div class="nav-section-label mono">INFRASTRUCTURE</div>
+
+        <a href="/updates" class="nav-item" data-route="updates">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+          </span>
+          <span class="nav-label">Update Manager</span>
+          <span class="nav-badge badge-pink hidden" id="nav-updates-badge">0</span>
+        </a>
+
+        <a href="/hardware" class="nav-item" data-route="hardware">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+              <rect x="9" y="9" width="6" height="6"></rect>
+              <line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line>
+              <line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line>
+              <line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line>
+              <line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line>
+            </svg>
+          </span>
+          <span class="nav-label">Hardware Inventory</span>
+        </a>
+
+        <a href="/network" class="nav-item" data-route="network">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="5" r="3"></circle>
+              <circle cx="5" cy="19" r="3"></circle>
+              <circle cx="19" cy="19" r="3"></circle>
+              <line x1="10.5" y1="7.5" x2="6.5" y2="16.5"></line>
+              <line x1="13.5" y1="7.5" x2="17.5" y2="16.5"></line>
+            </svg>
+          </span>
+          <span class="nav-label">Network Map</span>
+        </a>
+
+        <a href="/connections" class="nav-item" data-route="connections">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </span>
+          <span class="nav-label">Connections</span>
+        </a>
+
+        <a href="/backups" class="nav-item" data-route="backups">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            </svg>
+          </span>
+          <span class="nav-label">Backups</span>
+          <span class="nav-badge badge-blue" id="nav-backups-badge">--</span>
+        </a>
+
+        <a href="/power" class="nav-item" data-route="power">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </span>
+          <span class="nav-label">Power &amp; Cost</span>
+          <span class="nav-badge badge-pink" id="nav-power-badge">--W</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="host-card">
+          <div class="host-card-row">
+            <span class="pulse-dot" id="live-pulse-dot"></span>
+            <span class="host-name" id="sidebar-hostname">loading...</span>
+          </div>
+          <div class="host-meta" id="sidebar-os">Debian GNU/Linux</div>
+          <div class="host-meta mono" id="sidebar-kernel">kernel --</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="btn btn-ghost btn-sm mobile-menu-btn" id="btn-mobile-menu" aria-label="Open navigation">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="topbar-titles">
+            <h1 class="page-title" id="page-title">System Monitor</h1>
+            <span class="page-subtitle" id="page-subtitle">Real-time Linux kernel &amp; hardware telemetry</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="mini-telemetry" id="topbar-telemetry">
+            <div class="mini-stat">
+              <span class="mini-label">CPU</span>
+              <span class="mini-val text-pink mono" id="top-cpu">--%</span>
+            </div>
+            <div class="mini-divider"></div>
+            <div class="mini-stat">
+              <span class="mini-label">RAM</span>
+              <span class="mini-val text-blue mono" id="top-ram">--%</span>
+            </div>
+            <div class="mini-divider"></div>
+            <div class="mini-stat">
+              <span class="mini-label">LOAD</span>
+              <span class="mini-val mono" id="top-load">--</span>
+            </div>
+          </div>
+          <button class="btn btn-ghost btn-sm alert-bell-btn" id="btn-top-alerts" title="Active Alerts">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span class="mono" id="top-alerts-count">0</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" id="btn-pause-telemetry" title="Pause / Resume live polling">
+            <span class="btn-dot"></span>
+            <span id="pause-label">Live</span>
+          </button>
+          <span class="clock mono" id="top-clock">--:--:--</span>
+          <button class="btn btn-ghost btn-sm" id="btn-logout" title="Sign out of Sentinel">
+            <span class="mono text-pink" id="auth-user-label"></span>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ===================== PAGE 1: SYSTEM MONITOR ===================== -->
+        <section class="page active" id="page-monitor">
+          <!-- Hero KPI Cards -->
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head">
+                <span class="kpi-label">CPU UTILIZATION</span>
+                <span class="chip chip-pink mono" id="kpi-cpu-cores">-- cores</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="kpi-cpu-pct">--%</span>
+                <div class="kpi-breakdown mono">
+                  <span>USR <b id="kpi-cpu-usr">0%</b></span>
+                  <span>SYS <b id="kpi-cpu-sys">0%</b></span>
+                  <span>IOW <b id="kpi-cpu-iow">0%</b></span>
+                </div>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill fill-pink" id="kpi-cpu-bar" style="width: 0%"></div>
+              </div>
+            </article>
+
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head">
+                <span class="kpi-label">MEMORY MATRIX</span>
+                <span class="chip chip-blue mono" id="kpi-mem-swap">SWAP --</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="kpi-mem-pct">--%</span>
+                <div class="kpi-breakdown mono">
+                  <span id="kpi-mem-used">-- / --</span>
+                  <span>CACHE <b id="kpi-mem-cache">--</b></span>
+                </div>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill fill-blue" id="kpi-mem-bar" style="width: 0%"></div>
+              </div>
+            </article>
+
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head">
+                <span class="kpi-label">NETWORK FLOW</span>
+                <span class="chip chip-dual mono" id="kpi-net-ifaces">-- ifaces</span>
+              </div>
+              <div class="kpi-dual-rates mono">
+                <div class="rate-box">
+                  <span class="rate-dir text-blue">&#8595; RX</span>
+                  <span class="rate-num" id="kpi-net-rx">0 B/s</span>
+                </div>
+                <div class="rate-box">
+                  <span class="rate-dir text-pink">&#8593; TX</span>
+                  <span class="rate-num" id="kpi-net-tx">0 B/s</span>
+                </div>
+              </div>
+              <div class="kpi-sub mono" id="kpi-disk-io-mini">DISK I/O: R 0 B/s &middot; W 0 B/s</div>
+            </article>
+
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head">
+                <span class="kpi-label">SYSTEM PULSE</span>
+                <span class="chip chip-neutral mono" id="kpi-tasks">0/0 tasks</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-value kpi-value-sm mono" id="kpi-uptime">--</span>
+              </div>
+              <div class="load-pills mono">
+                <span>1m <b id="kpi-load-1">0.00</b></span>
+                <span>5m <b id="kpi-load-5">0.00</b></span>
+                <span>15m <b id="kpi-load-15">0.00</b></span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="charts-grid">
+            <article class="card chart-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Compute &amp; Memory Waveform</h2>
+                  <span class="card-sub">60-sample rolling telemetry</span>
+                </div>
+                <div class="legend">
+                  <span class="legend-item"><i class="dot dot-pink"></i>CPU %</span>
+                  <span class="legend-item"><i class="dot dot-blue"></i>RAM %</span>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="chart-cpu-mem"></canvas>
+              </div>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" id="io-chart-title">Network Throughput</h2>
+                  <span class="card-sub" id="io-chart-sub">Real-time RX / TX stream</span>
+                </div>
+                <div class="segmented" id="io-chart-toggle">
+                  <button class="seg-btn active" data-mode="net">Network</button>
+                  <button class="seg-btn" data-mode="disk">Disk I/O</button>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="chart-io"></canvas>
+              </div>
+            </article>
+          </div>
+
+          <!-- Middle Hardware Row -->
+          <div class="hardware-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">CPU Core Heatmap</h2>
+                  <span class="card-sub mono" id="cpu-model-label">Detecting processor...</span>
+                </div>
+                <span class="chip chip-pink mono" id="cpu-mhz-chip">-- MHz</span>
+              </div>
+              <div class="cores-grid" id="cores-grid"></div>
+              <div class="cpu-split-bar-wrap" id="cpu-split-bar"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Storage &amp; Thermals</h2>
+                  <span class="card-sub">Mounted volumes &amp; hardware sensors</span>
+                </div>
+              </div>
+              <div class="thermal-strip" id="thermal-strip"></div>
+              <div class="disks-list" id="disks-list"></div>
+            </article>
+          </div>
+
+          <!-- Network Interfaces & Process Table -->
+          <div class="bottom-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Network Interfaces</h2>
+                  <span class="card-sub">Per-interface throughput &amp; cumulative traffic</span>
+                </div>
+              </div>
+              <div class="table-wrap table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Interface</th>
+                      <th>RX Rate</th>
+                      <th>TX Rate</th>
+                      <th>Total RX</th>
+                      <th>Total TX</th>
+                      <th>Errors</th>
+                    </tr>
+                  </thead>
+                  <tbody id="net-ifaces-body"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Active Processes</h2>
+                  <span class="card-sub">Top live Linux tasks</span>
+                </div>
+                <div class="table-controls">
+                  <input type="search" id="proc-search" class="input input-sm" placeholder="Filter PID, user, cmd..." />
+                  <select id="proc-sort" class="select select-sm">
+                    <option value="cpu">Sort: CPU %</option>
+                    <option value="mem">Sort: MEM %</option>
+                    <option value="rss">Sort: RSS</option>
+                    <option value="pid">Sort: PID</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>PID</th>
+                      <th>User</th>
+                      <th>CPU %</th>
+                      <th>MEM %</th>
+                      <th>RSS</th>
+                      <th>State</th>
+                      <th>Command</th>
+                    </tr>
+                  </thead>
+                  <tbody id="proc-body"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===================== PAGE 2: LINUX TERMINAL ===================== -->
+        <section class="page" id="page-terminal">
+          <div class="terminal-shell card">
+            <div class="terminal-topbar">
+              <div class="term-lights" aria-hidden="true">
+                <span class="light light-pink"></span>
+                <span class="light light-violet"></span>
+                <span class="light light-blue"></span>
+              </div>
+              <div class="term-session-info mono">
+                <span class="term-status-pill" id="term-status-pill">DISCONNECTED</span>
+                <span id="term-meta-label">Initializing shell...</span>
+              </div>
+              <div class="term-actions">
+                <button class="btn btn-ghost btn-xs" id="btn-term-sigint" title="Send Ctrl+C">Ctrl+C</button>
+                <button class="btn btn-ghost btn-xs" id="btn-term-font-down" title="Smaller font">A-</button>
+                <button class="btn btn-ghost btn-xs" id="btn-term-font-up" title="Larger font">A+</button>
+                <button class="btn btn-ghost btn-xs" id="btn-term-copy" title="Copy terminal buffer">Copy</button>
+                <button class="btn btn-ghost btn-xs" id="btn-term-clear" title="Clear display">Clear</button>
+                <button class="btn btn-primary btn-xs" id="btn-term-reconnect">New Session</button>
+              </div>
+            </div>
+
+            <div class="quick-cmd-bar">
+              <span class="quick-label">QUICK RUN</span>
+              <div class="quick-chips" id="quick-cmd-chips">
+                <button class="cmd-chip" data-cmd="uname -a">uname -a</button>
+                <button class="cmd-chip" data-cmd="uptime">uptime</button>
+                <button class="cmd-chip" data-cmd="free -h">free -h</button>
+                <button class="cmd-chip" data-cmd="df -h">df -h</button>
+                <button class="cmd-chip" data-cmd="ip -br a">ip -br a</button>
+                <button class="cmd-chip" data-cmd="ps aux --sort=-%cpu | head -n 12">top procs</button>
+                <button class="cmd-chip" data-cmd="docker ps -a">docker ps -a</button>
+                <button class="cmd-chip" data-cmd="ls -la">ls -la</button>
+              </div>
+            </div>
+
+            <div class="terminal-viewport" id="terminal-viewport" tabindex="0" role="textbox" aria-label="Interactive Linux Terminal">
+              <div class="terminal-screen mono" id="terminal-screen"></div>
+            </div>
+
+            <form class="terminal-cmdbar" id="terminal-cmdbar" autocomplete="off">
+              <span class="cmdbar-prompt mono">$</span>
+              <input type="text" id="terminal-cmd-input" class="cmdbar-input mono" placeholder="Type a Linux command here (or click the terminal above for direct interactive PTY input)..." />
+              <button type="submit" class="btn btn-blue btn-sm">Execute</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ===================== PAGE 3: DOCKER FLEET ===================== -->
+        <section class="page" id="page-docker">
+          <!-- Docker Diagnostic Banner (hidden when Docker is available) -->
+          <div class="diagnostic-banner hidden" id="docker-diagnostic">
+            <div class="diag-content">
+              <div class="diag-title">Docker Engine Unreachable</div>
+              <p class="diag-msg" id="docker-diag-msg"></p>
+              <p class="diag-hint mono" id="docker-diag-hint"></p>
+            </div>
+            <div class="diag-actions">
+              <button class="btn btn-primary btn-sm" id="btn-docker-retry">Retry Connection</button>
+              <button class="btn btn-blue btn-sm" id="btn-docker-demo">Preview Demo Fleet</button>
+            </div>
+          </div>
+
+          <!-- Demo Mode Banner -->
+          <div class="demo-banner hidden" id="docker-demo-banner">
+            <span><strong>Demo Preview Mode</strong> — Showing simulated Docker containers because the host Docker socket is currently unreachable.</span>
+            <button class="btn btn-ghost btn-xs" id="btn-docker-exit-demo">Exit Demo &amp; Retry Live</button>
+          </div>
+
+          <!-- Docker KPI Summary -->
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head">
+                <span class="kpi-label">TOTAL CONTAINERS</span>
+                <span class="chip chip-neutral mono" id="dk-engine-ver">Docker</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="dk-total">0</span>
+                <div class="kpi-breakdown mono">
+                  <span>IMAGES <b id="dk-images">0</b></span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head">
+                <span class="kpi-label">RUNNING</span>
+                <span class="chip chip-blue">ACTIVE</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-value text-blue mono" id="dk-running">0</span>
+              </div>
+            </article>
+
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head">
+                <span class="kpi-label">STOPPED / EXITED</span>
+                <span class="chip chip-pink">HALTED</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-value text-pink mono" id="dk-stopped">0</span>
+              </div>
+            </article>
+
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head">
+                <span class="kpi-label">PAUSED</span>
+                <span class="chip chip-neutral">FROZEN</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="dk-paused">0</span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Docker Controls Toolbar -->
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <input type="search" id="docker-search" class="input" placeholder="Search name, ID, image, port..." />
+              <div class="segmented" id="docker-filter-tabs">
+                <button class="seg-btn active" data-filter="all">All</button>
+                <button class="seg-btn" data-filter="running">Running</button>
+                <button class="seg-btn" data-filter="stopped">Stopped</button>
+                <button class="seg-btn" data-filter="paused">Paused</button>
+              </div>
+            </div>
+            <div class="toolbar-right">
+              <select id="docker-sort" class="select">
+                <option value="state">Sort: Status</option>
+                <option value="name">Sort: Name</option>
+                <option value="lifetime">Sort: Lifetime</option>
+                <option value="cpu">Sort: CPU %</option>
+                <option value="mem">Sort: Memory</option>
+              </select>
+              <div class="segmented" id="docker-view-toggle">
+                <button class="seg-btn active" data-view="cards">Cards</button>
+                <button class="seg-btn" data-view="table">Table</button>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btn-docker-refresh">Refresh</button>
+            </div>
+          </div>
+
+          <!-- Container List Views -->
+          <div class="containers-grid" id="docker-cards-view"></div>
+
+          <div class="card hidden" id="docker-table-view">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Container</th>
+                    <th>ID</th>
+                    <th>Status</th>
+                    <th>Lifetime</th>
+                    <th>CPU / RAM</th>
+                    <th>Ports &amp; Network</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="docker-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="empty-state hidden" id="docker-empty">
+            <div class="empty-title">No matching containers</div>
+            <p class="empty-sub">Adjust your search or status filter, or start a container on this host.</p>
+          </div>
+        </section>
+
+        <!-- ===================== PAGE 4: LOGS VISUALIZER ===================== -->
+        <section class="page" id="page-logs">
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head"><span class="kpi-label">LOADED LINES</span><span class="chip chip-neutral mono" id="logs-matched-chip">0 shown</span></div>
+              <div class="kpi-value mono" id="logs-kpi-total">0</div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">ERRORS / CRIT</span><span class="chip chip-pink">ALERT</span></div>
+              <div class="kpi-value text-pink mono" id="logs-kpi-err">0</div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">WARNINGS</span><span class="chip chip-neutral">WARN</span></div>
+              <div class="kpi-value mono" style="color:var(--amber)" id="logs-kpi-warn">0</div>
+            </article>
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">INFO / DEBUG</span><span class="chip chip-blue">STREAM</span></div>
+              <div class="kpi-value text-blue mono" id="logs-kpi-info">0</div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Log Volume &amp; Severity Histogram</h2>
+                <span class="card-sub">Distribution of info (blue), warnings (amber), and errors (pink)</span>
+              </div>
+              <div class="legend">
+                <span class="legend-item"><i class="dot dot-pink"></i>Error</span>
+                <span class="legend-item"><i class="dot" style="background:var(--amber)"></i>Warn</span>
+                <span class="legend-item"><i class="dot dot-blue"></i>Info</span>
+              </div>
+            </div>
+            <div class="canvas-wrap" style="height:150px">
+              <canvas id="chart-logs-hist"></canvas>
+            </div>
+          </article>
+
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <div class="segmented" id="logs-source-tabs">
+                <button class="seg-btn active" data-type="journal">Journal</button>
+                <button class="seg-btn" data-type="file">/var/log</button>
+                <button class="seg-btn" data-type="docker">Docker</button>
+              </div>
+              <select id="logs-source-select" class="select" style="min-width:210px"></select>
+              <div class="segmented" id="logs-level-tabs">
+                <button class="seg-btn active" data-level="all">All</button>
+                <button class="seg-btn" data-level="error">Error</button>
+                <button class="seg-btn" data-level="warn">Warn</button>
+                <button class="seg-btn" data-level="info">Info</button>
+              </div>
+            </div>
+            <div class="toolbar-right">
+              <input type="search" id="logs-search" class="input input-sm" placeholder="Filter text..." />
+              <select id="logs-lines-select" class="select select-sm">
+                <option value="100">100 lines</option>
+                <option value="250" selected>250 lines</option>
+                <option value="500">500 lines</option>
+                <option value="1000">1000 lines</option>
+              </select>
+              <label class="inline-check"><input type="checkbox" id="logs-live-toggle" /> Auto (3s)</label>
+              <button class="btn btn-ghost btn-sm" id="btn-logs-download">Export</button>
+              <button class="btn btn-primary btn-sm" id="btn-logs-reload">Refresh</button>
+            </div>
+          </div>
+
+          <div class="notice-bar hidden" id="logs-notice"></div>
+
+          <article class="card" style="padding:0;overflow:hidden">
+            <div class="logs-stream mono" id="logs-stream"></div>
+          </article>
+        </section>
+
+        <!-- ===================== PAGE 5: SERVICE UPTIME ===================== -->
+        <section class="page" id="page-uptime">
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">SERVICES UP</span><span class="chip chip-blue">ONLINE</span></div>
+              <div class="kpi-value text-blue mono" id="up-kpi-up">0</div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">SERVICES DOWN</span><span class="chip chip-pink">OUTAGE</span></div>
+              <div class="kpi-value text-pink mono" id="up-kpi-down">0</div>
+            </article>
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head"><span class="kpi-label">AVG RESPONSE</span><span class="chip chip-dual">LATENCY</span></div>
+              <div class="kpi-value mono" id="up-kpi-lat">0 ms</div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">ACTIVE INCIDENTS</span><span class="chip chip-neutral" id="up-kpi-total">0 monitors</span></div>
+              <div class="kpi-value mono" id="up-kpi-inc">0</div>
+            </article>
+          </div>
+
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <span class="card-title">HTTP / HTTPS Availability Monitors</span>
+            </div>
+            <div class="toolbar-right">
+              <button class="btn btn-ghost btn-sm" id="btn-uptime-refresh">Refresh</button>
+              <button class="btn btn-primary btn-sm" id="btn-uptime-add">+ Add Service Monitor</button>
+            </div>
+          </div>
+
+          <div class="uptime-grid" id="uptime-monitors-grid"></div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Interruption &amp; Outage History</h2>
+                <span class="card-sub">Recorded downtime intervals, recovery times &amp; error causes</span>
+              </div>
+            </div>
+            <div class="table-wrap table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Service</th>
+                    <th>Started</th>
+                    <th>Recovered</th>
+                    <th>Duration</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="uptime-outages-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== PAGE 6: ALERT CENTER ===================== -->
+        <section class="page" id="page-alerts">
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">ACTIVE ALERTS</span><span class="chip chip-pink">LIVE</span></div>
+              <div class="kpi-value text-pink mono" id="al-kpi-active">0</div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">CRITICAL</span><span class="chip chip-pink">P1</span></div>
+              <div class="kpi-value text-pink mono" id="al-kpi-crit">0</div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">WARNINGS</span><span class="chip chip-neutral">P2</span></div>
+              <div class="kpi-value mono" style="color:var(--amber)" id="al-kpi-warn">0</div>
+            </article>
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">HISTORY EVENTS</span><span class="chip chip-blue">LOGGED</span></div>
+              <div class="kpi-value text-blue mono" id="al-kpi-hist">0</div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Active Alerts</h2>
+                <span class="card-sub">Live threshold breaches across CPU, RAM, Disk, Thermals, Docker &amp; Uptime</span>
+              </div>
+            </div>
+            <div id="alerts-active-list"></div>
+          </article>
+
+          <div class="hardware-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Alert Threshold Rules</h2>
+                  <span class="card-sub">Customize warning/critical thresholds &amp; sustained samples</span>
+                </div>
+                <button class="btn btn-blue btn-sm" id="btn-alerts-save">Save Rules</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>On</th>
+                      <th>Rule</th>
+                      <th>Warning</th>
+                      <th>Critical</th>
+                      <th>Sustain</th>
+                    </tr>
+                  </thead>
+                  <tbody id="alerts-rules-body"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Phone Push Notifications (100% Free)</h2>
+                  <span class="card-sub">Instant iOS &amp; Android alerts via ntfy, Telegram, or Discord</span>
+                </div>
+                <div class="segmented" id="notif-channel-tabs">
+                  <button class="seg-btn active" data-ch="ntfy">ntfy (Free)</button>
+                  <button class="seg-btn" data-ch="telegram">Telegram</button>
+                  <button class="seg-btn" data-ch="webhook">Discord / Webhook</button>
+                </div>
+              </div>
+
+              <!-- Channel: ntfy (Recommended) -->
+              <div class="notif-panel" id="notif-panel-ntfy">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+                  <label class="inline-check"><input type="checkbox" id="nf-ntfy-enabled" /> <strong>Enable ntfy Phone Push</strong></label>
+                  <span class="chip chip-blue">No account needed</span>
+                </div>
+                <div class="c-meta-box" style="margin-bottom:10px;font-size:11.5px;color:var(--text-secondary)">
+                  <strong class="text-blue">Quick Setup (20 sec):</strong>
+                  1. Install the free <strong>ntfy</strong> app (iOS App Store / Google Play / F-Droid).
+                  2. Tap <strong>+</strong> and subscribe to your private topic below.
+                  3. Enable &amp; click <strong>Send Test to Phone</strong>.
+                </div>
+                <div style="display:flex;flex-direction:column;gap:9px">
+                  <div>
+                    <label class="c-meta-label" style="margin-bottom:4px">Private Topic Name (keep secret)</label>
+                    <div style="display:flex;gap:6px">
+                      <input type="text" id="nf-ntfy-topic" class="input mono" style="flex:1" />
+                      <button class="btn btn-ghost btn-xs" id="btn-ntfy-copy" type="button">Copy</button>
+                      <button class="btn btn-ghost btn-xs" id="btn-ntfy-regen" type="button">New</button>
+                    </div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                    <div>
+                      <label class="c-meta-label" style="margin-bottom:4px">ntfy Server URL</label>
+                      <input type="url" id="nf-ntfy-server" class="input mono" style="width:100%" placeholder="https://ntfy.sh" />
+                    </div>
+                    <div>
+                      <label class="c-meta-label" style="margin-bottom:4px">Access Token (optional)</label>
+                      <input type="password" id="nf-ntfy-token" class="input mono" style="width:100%" placeholder="Leave blank for ntfy.sh" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Channel: Telegram -->
+              <div class="notif-panel hidden" id="notif-panel-telegram">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+                  <label class="inline-check"><input type="checkbox" id="nf-tg-enabled" /> <strong>Enable Telegram Bot Push</strong></label>
+                  <span class="chip chip-blue">Free Bot API</span>
+                </div>
+                <div class="c-meta-box" style="margin-bottom:10px;font-size:11.5px;color:var(--text-secondary)">
+                  Create a bot with <strong>@BotFather</strong> for your token, message your bot once, and grab your Chat ID from <strong>@userinfobot</strong>.
+                </div>
+                <div style="display:flex;flex-direction:column;gap:9px">
+                  <div>
+                    <label class="c-meta-label" style="margin-bottom:4px">Bot Token</label>
+                    <input type="password" id="nf-tg-token" class="input mono" style="width:100%" placeholder="123456789:ABCdefGHIjklMNO..." />
+                  </div>
+                  <div>
+                    <label class="c-meta-label" style="margin-bottom:4px">Chat ID</label>
+                    <input type="text" id="nf-tg-chat" class="input mono" style="width:100%" placeholder="e.g. 987654321" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Channel: Discord / Webhook -->
+              <div class="notif-panel hidden" id="notif-panel-webhook">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+                  <label class="inline-check"><input type="checkbox" id="nf-wh-enabled" /> <strong>Enable Discord / Slack / JSON Webhook</strong></label>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:9px">
+                  <div>
+                    <label class="c-meta-label" style="margin-bottom:4px">Webhook URL</label>
+                    <input type="url" id="nf-wh-url" class="input mono" style="width:100%" placeholder="https://discord.com/api/webhooks/..." />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Event Triggers + Buttons -->
+              <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+                <div class="c-meta-label" style="margin-bottom:8px">Send Phone Push On</div>
+                <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px">
+                  <label class="inline-check"><input type="checkbox" id="nf-ev-crit" checked /> Critical Alerts</label>
+                  <label class="inline-check"><input type="checkbox" id="nf-ev-warn" checked /> Warnings</label>
+                  <label class="inline-check"><input type="checkbox" id="nf-ev-res" checked /> Recoveries</label>
+                  <label class="inline-check"><input type="checkbox" id="nf-ev-sec" checked /> Security Logins</label>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="btn btn-primary btn-sm" id="btn-notif-save">Save Notification Settings</button>
+                  <button class="btn btn-blue btn-sm" id="btn-notif-test">Send Test to Phone</button>
+                </div>
+              </div>
+
+              <!-- Recent Delivery Status -->
+              <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+                <div class="c-meta-label" style="margin-bottom:6px">Recent Push Deliveries</div>
+                <div id="notif-deliveries-list" style="max-height:130px;overflow-y:auto"></div>
+              </div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Alert History Timeline</h2>
+                <span class="card-sub">Triggered &amp; resolved incidents</span>
+              </div>
+              <button class="btn btn-ghost btn-xs" id="btn-alerts-clear">Clear History</button>
+            </div>
+            <div class="table-wrap table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Event</th>
+                    <th>Severity</th>
+                    <th>Alert</th>
+                    <th>Value</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="alerts-history-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== PAGE 7: SECURITY WATCH ===================== -->
+        <section class="page" id="page-security">
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head"><span class="kpi-label">SECURITY POSTURE</span><span class="chip chip-dual mono" id="sec-grade-chip">SCORE</span></div>
+              <div class="kpi-value mono" id="sec-kpi-score">--/100</div>
+              <div class="progress-track" style="margin-top:8px"><div class="progress-fill fill-brand" id="sec-score-bar" style="width:0%"></div></div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">FAILED SSH (24H)</span><span class="chip chip-pink">INTRUSION</span></div>
+              <div class="kpi-value text-pink mono" id="sec-kpi-ssh-fail">0</div>
+              <div class="kpi-sub mono" id="sec-kpi-sent-fail">Sentinel failed logins: 0</div>
+            </article>
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">LAN PORTS</span><span class="chip chip-blue mono" id="sec-kpi-ports-total">0 total</span></div>
+              <div class="kpi-value text-blue mono" id="sec-kpi-ports-exp">0</div>
+              <div class="kpi-sub mono" id="sec-kpi-sessions">Active TTY/SSH sessions: 0</div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">SECURITY UPDATES</span><span class="chip chip-neutral mono" id="sec-kpi-apt-total">0 pkgs</span></div>
+              <div class="kpi-value mono" id="sec-kpi-apt-sec">0</div>
+              <div class="kpi-sub mono" id="sec-kpi-fw">UFW: -- &middot; Fail2ban: --</div>
+            </article>
+          </div>
+
+          <div class="hardware-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Hardening &amp; Posture Checks</h2>
+                  <span class="card-sub">Automated host &amp; Sentinel security audit</span>
+                </div>
+                <button class="btn btn-primary btn-xs" id="btn-sec-refresh">Re-Scan</button>
+              </div>
+              <div class="sec-checks-list" id="sec-checks-list"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Top Offending SSH IPs (24h)</h2>
+                  <span class="card-sub">Sources with repeated failed authentication</span>
+                </div>
+              </div>
+              <div id="sec-top-ips"></div>
+              <div class="card-header" style="margin-top:16px;margin-bottom:8px">
+                <div><h3 class="card-title" style="font-size:13.5px">Active Logged-In Sessions</h3></div>
+              </div>
+              <div id="sec-active-sessions"></div>
+            </article>
+          </div>
+
+          <div class="bottom-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Listening Network Ports</h2>
+                  <span class="card-sub">Sockets bound on host interfaces</span>
+                </div>
+                <div class="segmented" id="sec-ports-filter">
+                  <button class="seg-btn active" data-mode="all">All</button>
+                  <button class="seg-btn" data-mode="lan">LAN</button>
+                  <button class="seg-btn" data-mode="vpn">VPN</button>
+                  <button class="seg-btn" data-mode="local">Local</button>
+                </div>
+              </div>
+              <div class="table-wrap table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Proto</th><th>Address</th><th>Port</th><th>Process</th><th>Scope</th></tr>
+                  </thead>
+                  <tbody id="sec-ports-body"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Authentication &amp; Audit Events</h2>
+                  <span class="card-sub">Sentinel web auth, SSH logins &amp; sudo commands</span>
+                </div>
+                <div class="segmented" id="sec-events-tabs">
+                  <button class="seg-btn active" data-tab="sentinel">Sentinel</button>
+                  <button class="seg-btn" data-tab="ssh_fail">SSH Failed</button>
+                  <button class="seg-btn" data-tab="ssh_ok">SSH Accepted</button>
+                  <button class="seg-btn" data-tab="sudo">Sudo</button>
+                </div>
+              </div>
+              <div class="table-wrap table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Time</th><th>Actor / IP</th><th>Event</th><th>Detail</th></tr>
+                  </thead>
+                  <tbody id="sec-events-body"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===================== PAGE 8: UPDATE MANAGER ===================== -->
+        <section class="page" id="page-updates">
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">INSTALLED PACKAGES</span><span class="chip chip-blue mono" id="upd-kernel-chip">kernel</span></div>
+              <div class="kpi-value text-blue mono" id="upd-kpi-inst">0</div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">PENDING UPDATES</span><span class="chip chip-pink" id="upd-reboot-chip">APT</span></div>
+              <div class="kpi-value text-pink mono" id="upd-kpi-pend">0</div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">SECURITY PATCHES</span><span class="chip chip-neutral">URGENT</span></div>
+              <div class="kpi-value mono" style="color:var(--amber)" id="upd-kpi-sec">0</div>
+            </article>
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head"><span class="kpi-label">DOCKER IMAGES</span><span class="chip chip-dual">LOCAL</span></div>
+              <div class="kpi-value mono" id="upd-kpi-imgs">0</div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Core Installed Software Versions</h2>
+                <span class="card-sub" id="upd-last-check">Checking package database...</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-blue btn-sm" id="btn-upd-upgrade-all">Upgrade All</button>
+                <button class="btn btn-ghost btn-sm" id="btn-upd-apt-term">APT Upgrade in Shell</button>
+                <button class="btn btn-ghost btn-sm hidden" id="btn-upd-docker-term">Run Docker Update Script</button>
+                <button class="btn btn-primary btn-sm" id="btn-upd-refresh">Scan Updates</button>
+              </div>
+            </div>
+            <div class="version-pills-grid" id="upd-key-versions"></div>
+          </article>
+
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <div class="segmented" id="upd-tabs">
+                <button class="seg-btn active" data-tab="upgradable">Pending Updates</button>
+                <button class="seg-btn" data-tab="installed">Installed Packages</button>
+                <button class="seg-btn" data-tab="images">Docker Images</button>
+                <button class="seg-btn" data-tab="history">Update Logs</button>
+              </div>
+            </div>
+            <div class="toolbar-right">
+              <input type="search" id="upd-search" class="input input-sm" placeholder="Search package or version..." />
+            </div>
+          </div>
+
+          <article class="card" id="upd-table-card">
+            <div class="table-wrap table-scroll" style="max-height:460px">
+              <table class="data-table">
+                <thead id="upd-thead"></thead>
+                <tbody id="upd-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== PAGE 9: HARDWARE INVENTORY ===================== -->
+        <section class="page" id="page-hardware">
+          <div class="hardware-grid">
+            <article class="card kpi-card kpi-pink">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Processor (CPU)</h2>
+                  <span class="card-sub mono" id="hw-cpu-model">Loading...</span>
+                </div>
+                <span class="chip chip-pink mono" id="hw-cpu-arch">--</span>
+              </div>
+              <div class="hw-kv-grid" id="hw-cpu-specs"></div>
+              <div class="c-tags" style="margin-top:12px" id="hw-cpu-flags"></div>
+            </article>
+
+            <article class="card kpi-card kpi-blue">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Motherboard &amp; BIOS</h2>
+                  <span class="card-sub mono" id="hw-mobo-title">DMI / SMBIOS</span>
+                </div>
+                <span class="chip chip-blue mono" id="hw-chassis-chip">Host</span>
+              </div>
+              <div class="hw-kv-grid" id="hw-mobo-specs"></div>
+            </article>
+          </div>
+
+          <div class="hardware-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Memory (RAM)</h2>
+                  <span class="card-sub">System memory &amp; DIMM modules</span>
+                </div>
+                <span class="chip chip-dual mono" id="hw-ram-total-chip">--</span>
+              </div>
+              <div class="hw-kv-grid" id="hw-ram-specs"></div>
+              <div id="hw-ram-modules" style="margin-top:12px"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Physical Storage Drives</h2>
+                  <span class="card-sub">Block devices, media type &amp; partitions</span>
+                </div>
+              </div>
+              <div id="hw-drives-list" class="disks-list"></div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">PCI &amp; USB Hardware Devices</h2>
+                <span class="card-sub">GPUs, network controllers, storage controllers &amp; USB peripherals</span>
+              </div>
+              <div class="segmented" id="hw-dev-filter">
+                <button class="seg-btn active" data-cat="all">All</button>
+                <button class="seg-btn" data-cat="GPU">GPU</button>
+                <button class="seg-btn" data-cat="Network">Network</button>
+                <button class="seg-btn" data-cat="Storage">Storage</button>
+                <button class="seg-btn" data-cat="USB">USB</button>
+              </div>
+            </div>
+            <div class="table-wrap table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Category</th><th>Bus / Slot</th><th>Type</th><th>Device Name</th></tr></thead>
+                <tbody id="hw-devices-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== PAGE 10: NETWORK MAP ===================== -->
+        <section class="page" id="page-network">
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">HOST INTERFACES</span><span class="chip chip-blue mono" id="netmap-gw-chip">GW</span></div>
+              <div class="kpi-value text-blue mono" id="netmap-kpi-if">0</div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">DOCKER NETWORKS</span><span class="chip chip-pink">BRIDGES</span></div>
+              <div class="kpi-value text-pink mono" id="netmap-kpi-nets">0</div>
+            </article>
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head"><span class="kpi-label">MAPPED CONTAINERS</span><span class="chip chip-dual">NODES</span></div>
+              <div class="kpi-value mono" id="netmap-kpi-ct">0</div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">PUBLISHED PORTS</span><span class="chip chip-neutral">EXPOSED</span></div>
+              <div class="kpi-value mono" id="netmap-kpi-ports">0</div>
+            </article>
+          </div>
+
+          <article class="card" style="padding:0;overflow:hidden">
+            <div class="netmap-toolbar">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <h2 class="card-title" style="margin:0">Cluster View</h2>
+                <span class="chip chip-blue mono" id="netmap-node-count">0 nodes</span>
+                <label class="inline-check"><input type="checkbox" id="netmap-show-stopped" checked /> Stopped</label>
+                <label class="inline-check"><input type="checkbox" id="netmap-show-lan" checked /> LAN</label>
+                <label class="inline-check"><input type="checkbox" id="netmap-show-ports" checked /> Port Links</label>
+              </div>
+              <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+                <input type="search" id="netmap-search" class="input input-sm" placeholder="Find node, IP, port..." />
+                <button class="btn btn-ghost btn-xs" id="btn-netmap-zoom-out" title="Zoom out">-</button>
+                <button class="btn btn-ghost btn-xs" id="btn-netmap-zoom-in" title="Zoom in">+</button>
+                <button class="btn btn-ghost btn-xs" id="btn-netmap-fit" title="Fit graph">Reset View</button>
+                <button class="btn btn-primary btn-xs" id="btn-netmap-refresh">Refresh</button>
+              </div>
+            </div>
+            <div class="netmap-stage" id="netmap-stage">
+              <canvas id="netmap-canvas"></canvas>
+              <div class="netmap-legend mono">
+                <span><i class="dot" style="background:linear-gradient(135deg,#ff2e97,#00d4ff)"></i>Host</span>
+                <span><i class="dot" style="background:#a855f7"></i>Docker Net</span>
+                <span><i class="dot dot-blue"></i>Running</span>
+                <span><i class="dot dot-pink"></i>Stopped / Exposed</span>
+                <span><i class="dot" style="background:#64748b"></i>LAN / GW</span>
+              </div>
+              <div class="netmap-inspector hidden" id="netmap-inspector"></div>
+            </div>
+          </article>
+
+          <div class="bottom-grid">
+            <article class="card">
+              <div class="card-header">
+                <div><h2 class="card-title">Host Interfaces</h2><span class="card-sub">Physical, VPN &amp; bridge interfaces</span></div>
+              </div>
+              <div class="table-wrap table-scroll">
+                <table class="data-table">
+                  <thead><tr><th>Interface</th><th>Type</th><th>State</th><th>IP Addresses</th><th>MAC</th></tr></thead>
+                  <tbody id="netmap-ifaces-body"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div><h2 class="card-title">Routing Table</h2><span class="card-sub">Kernel IP routes</span></div>
+              </div>
+              <div class="table-wrap table-scroll">
+                <table class="data-table">
+                  <thead><tr><th>Destination</th><th>Gateway</th><th>Interface</th><th>Source</th></tr></thead>
+                  <tbody id="netmap-routes-body"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===================== PAGE 11: CONNECTION HISTORY ===================== -->
+        <section class="page" id="page-connections">
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">RECORDED EVENTS</span><span class="chip chip-blue">LOG</span></div>
+              <div class="kpi-value text-blue mono" id="conn-kpi-total">0</div>
+            </article>
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head"><span class="kpi-label">UNIQUE IPs</span><span class="chip chip-dual">SOURCES</span></div>
+              <div class="kpi-value mono" id="conn-kpi-ips">0</div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">LIVE TCP PEERS</span><span class="chip chip-neutral" id="conn-kpi-sess">0 web sess</span></div>
+              <div class="kpi-value mono" id="conn-kpi-tcp">0</div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">FAILED / DENIED</span><span class="chip chip-pink">AUTH</span></div>
+              <div class="kpi-value text-pink mono" id="conn-kpi-fail">0</div>
+            </article>
+          </div>
+
+          <div class="hardware-grid">
+            <article class="card">
+              <div class="card-header"><div><h2 class="card-title">Top Connected IP Addresses</h2></div></div>
+              <div id="conn-top-ips"></div>
+            </article>
+            <article class="card">
+              <div class="card-header"><div><h2 class="card-title">Top Users / Accounts</h2></div></div>
+              <div id="conn-top-users"></div>
+            </article>
+          </div>
+
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <div class="segmented" id="conn-filter-tabs">
+                <button class="seg-btn active" data-src="all">All History</button>
+                <button class="seg-btn" data-src="sentinel">Sentinel</button>
+                <button class="seg-btn" data-src="ssh">SSH / Linux</button>
+                <button class="seg-btn" data-src="web">Web Access</button>
+                <button class="seg-btn" data-src="failed">Failed Only</button>
+                <button class="seg-btn" data-src="tcp">Live TCP</button>
+              </div>
+            </div>
+            <div class="toolbar-right">
+              <input type="search" id="conn-search" class="input input-sm" placeholder="Filter IP, name, service..." />
+              <button class="btn btn-primary btn-sm" id="btn-conn-refresh">Refresh</button>
+            </div>
+          </div>
+
+          <article class="card">
+            <div class="table-wrap table-scroll" style="max-height:460px">
+              <table class="data-table">
+                <thead id="conn-thead"></thead>
+                <tbody id="conn-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== PAGE 12: BACKUP MONITORING ===================== -->
+        <section class="page" id="page-backups">
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">HEALTHY BACKUPS</span><span class="chip chip-blue">FRESH</span></div>
+              <div class="kpi-value text-blue mono" id="bk-kpi-ok">0</div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">STALE</span><span class="chip chip-neutral">OVERDUE</span></div>
+              <div class="kpi-value mono" style="color:var(--amber)" id="bk-kpi-stale">0</div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">MISSING / ERROR</span><span class="chip chip-pink">ALERT</span></div>
+              <div class="kpi-value text-pink mono" id="bk-kpi-err">0</div>
+            </article>
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head"><span class="kpi-label">BACKUP STORAGE</span><span class="chip chip-dual" id="bk-kpi-jobs">0 jobs</span></div>
+              <div class="kpi-value mono" id="bk-kpi-size">0 B</div>
+            </article>
+          </div>
+
+          <div class="toolbar card">
+            <div class="toolbar-left">
+              <span class="card-title">Monitored Backup Targets (Local &amp; Rclone Cloud)</span>
+            </div>
+            <div class="toolbar-right">
+              <button class="btn btn-ghost btn-sm" id="btn-bk-rescan">Rescan Now</button>
+              <button class="btn btn-primary btn-sm" id="btn-bk-add">+ Add Backup Job</button>
+            </div>
+          </div>
+
+          <div class="uptime-grid" id="bk-jobs-grid"></div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Detected Backup Scripts &amp; Cron Schedules</h2>
+                <span class="card-sub">Automated backup jobs discovered on this server</span>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Type</th><th>Source</th><th>Schedule / Path</th></tr></thead>
+                <tbody id="bk-schedules-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== PAGE 13: POWER & ELECTRICITY COST ===================== -->
+        <section class="page" id="page-power">
+          <!-- Live Meter Banner -->
+          <article class="card power-hero-card">
+            <div class="power-hero-main">
+              <div>
+                <div class="kpi-label">LIVE SERVER WALL DRAW</div>
+                <div class="power-big-readout mono">
+                  <span id="pw-live-watts">--</span><span class="power-unit">W</span>
+                </div>
+                <div class="card-sub mono" id="pw-live-sub">Avg --W · Peak --W · Source: --</div>
+              </div>
+              <div class="power-hero-pills">
+                <div class="c-meta-box">
+                  <span class="c-meta-label">Active Tariff</span>
+                  <span class="c-meta-val mono text-blue" id="pw-active-tariff">-- €/kWh</span>
+                </div>
+                <div class="c-meta-box">
+                  <span class="c-meta-label">Metered Today</span>
+                  <span class="c-meta-val mono text-pink" id="pw-today-metered">0.000 kWh · 0.00 €</span>
+                </div>
+                <div class="c-meta-box">
+                  <span class="c-meta-label">Yearly CO₂ Est.</span>
+                  <span class="c-meta-val mono" id="pw-co2-year">-- kg/yr</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Cost Projections: Day / Week / Month / Year (Real History + Auto Extrapolation) -->
+          <div class="kpi-grid">
+            <article class="card kpi-card kpi-blue">
+              <div class="kpi-head"><span class="kpi-label">COST PER DAY</span><span class="chip chip-blue mono" id="pw-day-kwh">0 kWh</span></div>
+              <div class="kpi-value text-blue mono" id="pw-day-cost">0.00 €</div>
+              <div class="kpi-sub mono" id="pw-day-basis">Measuring...</div>
+              <div class="progress-track" style="margin-top:8px"><div class="progress-fill fill-blue" id="pw-day-cov" style="width:0%"></div></div>
+            </article>
+            <article class="card kpi-card kpi-violet">
+              <div class="kpi-head"><span class="kpi-label">COST PER WEEK</span><span class="chip chip-neutral mono" id="pw-week-kwh">0 kWh</span></div>
+              <div class="kpi-value mono" style="color:#c084fc" id="pw-week-cost">0.00 €</div>
+              <div class="kpi-sub mono" id="pw-week-basis">Measuring...</div>
+              <div class="progress-track" style="margin-top:8px"><div class="progress-fill fill-brand" id="pw-week-cov" style="width:0%"></div></div>
+            </article>
+            <article class="card kpi-card kpi-dual">
+              <div class="kpi-head"><span class="kpi-label">COST PER MONTH</span><span class="chip chip-dual mono" id="pw-month-kwh">0 kWh</span></div>
+              <div class="kpi-value mono" id="pw-month-cost">0.00 €</div>
+              <div class="kpi-sub mono" id="pw-month-basis">Measuring...</div>
+              <div class="progress-track" style="margin-top:8px"><div class="progress-fill fill-brand" id="pw-month-cov" style="width:0%"></div></div>
+            </article>
+            <article class="card kpi-card kpi-pink">
+              <div class="kpi-head"><span class="kpi-label">COST PER YEAR</span><span class="chip chip-pink mono" id="pw-year-kwh">0 kWh</span></div>
+              <div class="kpi-value text-pink mono" id="pw-year-cost">0.00 €</div>
+              <div class="kpi-sub mono" id="pw-year-basis">Measuring...</div>
+              <div class="progress-track" style="margin-top:8px"><div class="progress-fill fill-pink" id="pw-year-cov" style="width:0%"></div></div>
+            </article>
+          </div>
+
+          <!-- Evolution Graphic -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="pw-chart-title">Electricity Consumption Evolution</h2>
+                <span class="card-sub" id="pw-chart-sub">Live wall power (Watts, pink) &amp; CPU load correlation (%, blue)</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <div class="segmented" id="pw-metric-toggle">
+                  <button class="seg-btn active" data-metric="watts">Watts</button>
+                  <button class="seg-btn" data-metric="cost">Cost</button>
+                </div>
+                <div class="segmented" id="pw-chart-tabs">
+                  <button class="seg-btn active" data-mode="live">Live</button>
+                  <button class="seg-btn" data-mode="hourly">Hourly (48h)</button>
+                  <button class="seg-btn" data-mode="daily">Daily (30d)</button>
+                </div>
+              </div>
+            </div>
+            <div class="canvas-wrap" style="height:245px">
+              <canvas id="chart-power-evo"></canvas>
+            </div>
+          </article>
+
+          <!-- Calibration & What-If Calculator -->
+          <div class="hardware-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Tariff &amp; Hardware Calibration</h2>
+                  <span class="card-sub">Adjust your electricity price &amp; measured idle/peak wattage</span>
+                </div>
+                <button class="btn btn-primary btn-sm" id="btn-pw-save">Save Settings</button>
+              </div>
+
+              <div class="pw-form-grid">
+                <div>
+                  <label class="c-meta-label" style="margin-bottom:4px">Currency</label>
+                  <select id="pw-cfg-currency" class="select" style="width:100%">
+                    <option value="€">EUR (€)</option>
+                    <option value="$">USD ($)</option>
+                    <option value="£">GBP (£)</option>
+                    <option value="CHF">CHF</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="c-meta-label" style="margin-bottom:4px">Base / Peak Price (/kWh)</label>
+                  <input id="pw-cfg-price" type="number" step="0.0001" min="0" class="input mono" style="width:100%" />
+                </div>
+                <div>
+                  <label class="c-meta-label" style="margin-bottom:4px">Idle Wall Power (W)</label>
+                  <input id="pw-cfg-idle" type="number" step="1" min="1" class="input mono" style="width:100%" />
+                </div>
+                <div>
+                  <label class="c-meta-label" style="margin-bottom:4px">Full Load Wall Power (W)</label>
+                  <input id="pw-cfg-max" type="number" step="1" min="5" class="input mono" style="width:100%" />
+                </div>
+                <div>
+                  <label class="c-meta-label" style="margin-bottom:4px">PSU Efficiency (%)</label>
+                  <input id="pw-cfg-psu" type="number" step="1" min="50" max="100" class="input mono" style="width:100%" />
+                </div>
+                <div>
+                  <label class="c-meta-label" style="margin-bottom:4px">Grid CO₂ (g/kWh)</label>
+                  <input id="pw-cfg-co2" type="number" step="5" min="0" class="input mono" style="width:100%" />
+                </div>
+              </div>
+
+              <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+                <label class="inline-check" style="margin-bottom:10px">
+                  <input type="checkbox" id="pw-cfg-dual" />
+                  <strong>Enable Dual Tariff (Heures Pleines / Heures Creuses)</strong>
+                </label>
+                <div class="pw-form-grid hidden" id="pw-dual-fields">
+                  <div>
+                    <label class="c-meta-label" style="margin-bottom:4px">Off-Peak Price (/kWh)</label>
+                    <input id="pw-cfg-offprice" type="number" step="0.0001" min="0" class="input mono" style="width:100%" />
+                  </div>
+                  <div>
+                    <label class="c-meta-label" style="margin-bottom:4px">Off-Peak Start (hour 0–23)</label>
+                    <input id="pw-cfg-offstart" type="number" min="0" max="23" class="input mono" style="width:100%" />
+                  </div>
+                  <div>
+                    <label class="c-meta-label" style="margin-bottom:4px">Off-Peak End (hour 0–23)</label>
+                    <input id="pw-cfg-offend" type="number" min="0" max="23" class="input mono" style="width:100%" />
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Interactive What-If Calculator</h2>
+                  <span class="card-sub">Simulate any wattage, runtime, or upgrade (GPU, NAS drives...)</span>
+                </div>
+                <button class="btn btn-ghost btn-xs" id="btn-pw-sync-sim">Use Live Watts</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <div>
+                  <div class="c-metric-row mono">
+                    <span>Simulated Wattage</span>
+                    <strong class="text-pink" id="sim-watts-val">45 W</strong>
+                  </div>
+                  <input id="sim-watts" type="range" min="5" max="600" step="1" value="45" class="pw-slider" />
+                </div>
+                <div>
+                  <div class="c-metric-row mono">
+                    <span>Hours Running / Day</span>
+                    <strong class="text-blue" id="sim-hours-val">24 h/day</strong>
+                  </div>
+                  <input id="sim-hours" type="range" min="1" max="24" step="1" value="24" class="pw-slider" />
+                </div>
+                <div class="hw-kv-grid" id="sim-results-grid"></div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Quick Navigation Bar -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile quick navigation">
+    <a href="/" class="mb-item active" data-route="monitor">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+      <span>Monitor</span>
+    </a>
+    <a href="/terminal" class="mb-item" data-route="terminal">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+      <span>Shell</span>
+    </a>
+    <a href="/docker" class="mb-item" data-route="docker">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+      <span>Docker</span>
+    </a>
+    <a href="/uptime" class="mb-item" data-route="uptime">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+      <span>Uptime</span>
+    </a>
+    <button type="button" class="mb-item" id="btn-mobile-more">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle><circle cx="5" cy="12" r="1.5"></circle></svg>
+      <span>More</span>
+    </button>
+  </nav>
+
+  <!-- Modal: Docker Logs / Inspect / Confirm -->
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal" id="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-title">Container Details</h3>
+          <span class="modal-sub mono" id="modal-sub"></span>
+        </div>
+        <div class="modal-header-actions" id="modal-header-actions"></div>
+        <button class="btn btn-ghost btn-xs modal-close" id="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer hidden" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/monitor.js"></script>
+  <script src="/js/terminal.js"></script>
+  <script src="/js/docker.js"></script>
+  <script src="/js/logs.js"></script>
+  <script src="/js/uptime.js"></script>
+  <script src="/js/alerts.js"></script>
+  <script src="/js/security.js"></script>
+  <script src="/js/netmap.js"></script>
+  <script src="/js/infra.js"></script>
+  <script src="/js/power.js"></script>
+</body>
+</html>

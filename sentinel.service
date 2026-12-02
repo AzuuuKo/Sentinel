@@ -1,0 +1,19 @@
+[Unit]
+Description=SENTINEL System Monitor, Web Terminal, Docker, Logs, Uptime, Alerts & Security
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+Type=simple
+User=ob1
+Group=ob1
+SupplementaryGroups=docker adm systemd-journal
+WorkingDirectory=/opt/Sentinel
+ExecStart=/usr/bin/python3 /opt/Sentinel/run.py --host 127.0.0.1 --port 8095
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+Environment=HOME=/home/ob1
+
+[Install]
+WantedBy=multi-user.target
