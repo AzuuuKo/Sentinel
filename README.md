@@ -1,52 +1,196 @@
-# SENTINEL — Linux System Observatory
+<div align="center">
 
-A zero-dependency, self-hosted Linux monitoring, terminal, Docker, observability, security, and infrastructure web interface built in pure Python 3 (`asyncio` + stdlib) and vanilla HTML/CSS/JS — styled in a dark obsidian theme with electric pink and cyan-blue accents, optimized for both desktop and mobile.
+# ⬡ SENTINEL
 
-## Modules
+### **All-in-One Linux System Observatory, Web Terminal & Docker Fleet Manager**
 
-### Core
-1. **System Monitor (`/`)** — Real-time CPU utilization (per-core heatmap + stacked user/sys/iowait breakdown), Memory & Swap, 60-sample glowing Canvas waveforms (CPU/RAM + Network/Disk I/O), thermal sensors, mounted filesystems, network interfaces, and live normalized (`0–100%`) process explorer.
-2. **Linux Terminal (`/terminal`)** — Interactive Linux PTY shell over native RFC 6455 WebSockets (`/ws/terminal`) with built-in ANSI/VT100 rendering, resize support, quick-run diagnostic chips, direct container shell attach (`docker exec -it`), and HTTP fallback.
-3. **Docker Fleet (`/docker`)** — Fast parallel Docker Unix-socket manager with background stats caching, live ticking lifetimes, Container ID copy, CPU/RAM metrics, ports/networks/health badges, Start/Stop/Restart/Pause/Remove actions, live Logs modal, Inspect modal, and Cards/Table views.
+*Zero third-party dependencies • Pure Python 3 `asyncio` • Dark Obsidian Pink & Cyan-Blue UI • Desktop & Mobile Ready*
 
-### Observability
-4. **Logs Visualizer (`/logs`)** — Unified Systemd Journal (`journalctl`), `/var/log` files, and Docker container log viewer with a live stacked severity histogram, highlighted search, auto-tail, and `.log` export.
-5. **Service Uptime (`/uptime`)** — HTTP/HTTPS availability probes with 45-bar visual heartbeat strips, response-time stats, HTTPS TLS certificate expiry countdown, and outage/interruption history.
-6. **Alert Center & Free Phone Push (`/alerts`)** — Configurable threshold rules (CPU, RAM, Disk, Thermals, Load, Uptime, TLS, Docker, Backups) with 100% free phone push notifications via **ntfy**, **Telegram Bot**, or **Discord/Webhook**.
-7. **Security Watch (`/security`)** — Automated Security Posture Score (0–100), SSH hardening checks, deduplicated Listening Ports with Docker container owners & LAN/VPN/LOCAL tags, 24h SSH brute-force tracking, UFW/Fail2ban status, and Sentinel auth audit log.
+<p>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-00d4ff?style=for-the-badge&logo=python&logoColor=060712" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/Dependencies-Zero-ff2e97?style=for-the-badge" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/Docker-Unix%20Socket-00d4ff?style=for-the-badge&logo=docker&logoColor=060712" alt="Docker Support" />
+  <img src="https://img.shields.io/badge/Theme-Dark%20Pink%20%26%20Blue-ff2e97?style=for-the-badge" alt="Dark Pink & Blue Theme" />
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-a855f7?style=for-the-badge" alt="MIT License" /></a>
+</p>
 
-### Infrastructure
-8. **Update Manager (`/updates`)** — Core software versions, pending APT & security patches with per-package **Update** & **Upgrade All** buttons, searchable installed packages (`dpkg-query`), local Docker images, and update logs.
-9. **Hardware Inventory (`/hardware`)** — CPU architecture/caches/flags, Motherboard & BIOS (`/sys/class/dmi/id`), RAM, physical storage drives (`lsblk`), and PCI/USB devices.
-10. **Network Map (`/network`)** — Interactive radial **Cluster View** Canvas graph mapping the host hub, gateway, VPN, Docker networks, containers, published ports, and LAN ARP neighbors (drag, pan, zoom, inspect).
-11. **Connection History (`/connections`)** — Unified SSH/Linux login history (`last`), Sentinel web auth audit, Apache access logs, and live established TCP peers.
-12. **Backup Monitor (`/backups`)** — Tracks local archive folders and `rclone` cloud remotes (freshness, retention, storage size, schedules) with stale-backup alerting.
-13. **Power & Cost (`/power`)** — Live electricity draw (Intel RAPL or calibrated wall-power model), real-history-first Day/Week/Month/Year cost calculator (with Dual Tariff HP/HC support), hourly/daily Watts & Cost evolution charts, and an interactive What-If simulator.
+<p>
+  <a href="#-features">Features</a> •
+  <a href="#-architecture">Architecture</a> •
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-production-deployment">Production Setup</a> •
+  <a href="#-free-phone-push-notifications">Phone Alerts</a> •
+  <a href="#-security">Security</a>
+</p>
 
-### Authentication
-- Built-in dark pink-and-blue **Login Page (`/login`)** with PBKDF2-HMAC-SHA256 password hashing (310,000 iterations), `HttpOnly`/`SameSite=Lax`/`Secure` session cookies, brute-force IP rate limiting, first-run admin setup, and CLI account management (`python3 sentinel_auth.py set-user <user>`).
+</div>
 
-## Quick Start
+---
 
-Requires only **Python 3.10+** (zero third-party packages):
+## ✨ Why SENTINEL?
 
+Most homelab monitoring stacks require half a dozen separate services (Grafana, Prometheus, Portainer, Uptime Kuma, Dozzle, WebTTY, etc.). **SENTINEL** combines **13 essential server management & observability tools** into a single lightweight Python process using **only the Python standard library** — no `pip`, no `npm`, no external databases, and near-zero RAM overhead.
+
+- **⚡ Zero Dependencies** — Runs out of the box on any Linux server with Python 3.10+.
+- **🎨 Original Dark Pink & Blue Aesthetic** — Custom obsidian glassmorphism with glowing electric pink (`#ff2e97`) and cyan-blue (`#00d4ff`) telemetry visualizations.
+- **📱 Mobile-First Navigation** — Slide-over drawer + fixed bottom tab bar designed for quick phone checks on the go.
+- **🔒 Secure by Default** — Built-in PBKDF2-SHA256 login page, `HttpOnly` sessions, brute-force IP rate limiting, and reverse-proxy / Cloudflare Access ready.
+
+---
+
+## 🧩 Features
+
+### Core Operations
+| Module | Route | Capabilities |
+| :--- | :---: | :--- |
+| **System Monitor** | `/` | Real-time CPU (per-core heatmap + stacked user/sys/iowait bar), Memory & Swap, 60-sample glowing Canvas waveforms (CPU/RAM + Network & Disk I/O), thermal sensors, mounted disks, and normalized `0–100%` active processes. |
+| **Linux Terminal** | `/terminal` | Full interactive Linux PTY shell over native RFC 6455 WebSockets (`/ws/terminal`) with custom ANSI/VT100 color rendering, dynamic resize, quick-run diagnostic chips, direct container shells (`docker exec -it`), and HTTP fallback. |
+| **Docker Fleet** | `/docker` | Fast parallel Unix-socket Engine client with background stats caching (~60 ms refreshes), live ticking container lifetimes, one-click full ID copy, CPU/RAM bars, ports/networks/health badges, Start/Stop/Restart/Pause/Remove, live Logs modal, Inspect modal, and Cards/Table views. |
+
+### Observability & Security
+| Module | Route | Capabilities |
+| :--- | :---: | :--- |
+| **Logs Visualizer** | `/logs` | Unified viewer for Systemd Journal (`journalctl`), `/var/log` files, and Docker container logs with a stacked severity histogram, regex/text highlight search, auto-tail, and `.log` export. |
+| **Service Uptime** | `/uptime` | HTTP/HTTPS availability probes with 45-bar visual heartbeat strips, response-time stats (current/avg/min/max), HTTPS TLS certificate expiry countdown, and complete outage/interruption history. |
+| **Alert Center** | `/alerts` | Live threshold engine (CPU, RAM, Disk, Thermals, Load, Uptime, TLS expiry, Docker health, Stale Backups) with global topbar bell, customizable rules, alert history timeline, and **100% free phone push notifications**. |
+| **Security Watch** | `/security` | Automated **Security Posture Score (0–100)**, SSH hardening checks, deduplicated Listening Ports with Docker container owners & `LAN`/`VPN`/`LOCAL` scope tags, 24h SSH brute-force tracking, UFW/Fail2ban status, and Sentinel auth audit log. |
+
+### Infrastructure & Energy
+| Module | Route | Capabilities |
+| :--- | :---: | :--- |
+| **Update Manager** | `/updates` | Core installed software versions strip, pending APT & security patches with per-package **Update** & **Upgrade All** buttons, searchable installed packages (`dpkg-query`), local Docker images, and update logs. |
+| **Hardware Inventory** | `/hardware` | Deep hardware specs: CPU architecture/caches/flags, Motherboard & BIOS (`/sys/class/dmi/id`), RAM, physical storage drives (`lsblk` NVMe/SSD/HDD), and filterable PCI/USB devices. |
+| **Network Map** | `/network` | Interactive radial **Cluster View** Canvas graph mapping your Host hub, Gateway, VPN, Docker networks, containers, published ports, and LAN ARP neighbors (drag, pan, zoom, hover highlight, node inspector). |
+| **Connection History** | `/connections` | Unified timeline of SSH/Linux sessions (`last`), Sentinel web logins, Apache access logs, top IPs/users, and live established TCP peers. |
+| **Backup Monitor** | `/backups` | Monitors local archive directories and `rclone` cloud remotes for freshness, archive count, retention, and total storage size — plus cron/script discovery and stale-backup alerts. |
+| **Power & Cost** | `/power` | Live electricity draw (Intel RAPL or calibrated wall-power model), real-history-first **Day / Week / Month / Year** cost calculator (with Peak/Off-Peak dual tariff support), Watts & Cost evolution charts, and an interactive What-If simulator. |
+
+---
+
+## 🏗 Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser / Mobile App"] -->|HTTPS & WSS| Proxy["Apache2 / Cloudflare Tunnel"]
+    Proxy -->|HTTP 127.0.0.1:8095| Server["SENTINEL asyncio Server"]
+    Proxy -->|WS /ws/terminal| Server
+
+    Server --> Telemetry["/proc & /sys Telemetry + Power Meter"]
+    Server --> PTY["Linux PTY Shell"]
+    Server --> Docker["/var/run/docker.sock (Parallel Pool)"]
+    Server --> Obs["Journalctl / Uptime / Alerts / Security"]
+    Server --> Infra["APT / DMI / Network Map / Rclone Backups"]
+    Obs -->|Push Alerts| Phone["Phone Push (ntfy / Telegram / Discord)"]
+```
+
+---
+
+## 🚀 Quick Start
+
+### Requirements
+- Linux (Debian, Ubuntu, Fedora, Arch, Raspberry Pi OS, etc.)
+- **Python 3.10+** (standard library only — zero `pip install` needed)
+- Optional: Docker Engine (for Docker Fleet & Network Map), `rclone` (for cloud backup checks), `journalctl` (for systemd logs)
+
+### Run Locally
 ```bash
-git clone https://github.com/AzuuuKo/Sentinel.git sentinel
-cd sentinel
+git clone https://github.com/AzuuuKo/Sentinel.git
+cd Sentinel
 python3 run.py --host 127.0.0.1 --port 8095
 ```
 
-Open `http://127.0.0.1:8095` to create your initial admin account.
+Open **`http://127.0.0.1:8095`** in your browser. On first launch, SENTINEL displays the **First-Time Admin Setup** page to create your admin credentials (after which setup mode locks permanently).
 
-## Production Deployment (systemd + Apache2 + Cloudflare Tunnel)
-
+You can also manage accounts anytime from the CLI:
 ```bash
-# Install systemd service + Apache2 reverse proxy (HTTP + WebSocket)
+python3 sentinel_auth.py set-user <username>
+python3 sentinel_auth.py list
+python3 sentinel_auth.py delete <username>
+```
+
+---
+
+## 🛠 Production Deployment
+
+SENTINEL ships with ready-to-use deployment scripts in [`deploy/`](./deploy):
+
+### 1. Systemd Service + Apache2 Reverse Proxy (HTTP + WebSocket)
+Edit `User=` / `Group=` in [`sentinel.service`](./sentinel.service) if your Linux user differs, then run:
+```bash
 sudo SENTINEL_DOMAIN=sentinel.example.com /opt/Sentinel/deploy/install.sh
+```
+This installs `sentinel.service` bound strictly to `127.0.0.1:8095` (with `docker`, `adm`, and `systemd-journal` supplementary groups for non-root read access to Docker and system logs) and configures Apache2 with WebSocket proxying for `/ws/terminal`.
 
-# Optional: Enable scoped 1-click APT updates from Update Manager
+### 2. Optional: Scoped 1-Click APT Updates from the UI
+```bash
 sudo /opt/Sentinel/deploy/enable-apt-updates.sh
+```
+Creates a strictly scoped `/etc/sudoers.d/sentinel-apt` rule allowing non-interactive `apt-get` upgrades only — never full root access.
 
-# Optional: Install & configure UFW + Fail2ban
+### 3. Optional: Host Firewall (UFW) + Fail2ban
+```bash
 sudo /opt/Sentinel/deploy/setup-security.sh
 ```
+Installs and configures UFW (lockout-safe defaults preserving SSH, VPN, and LAN/Docker proxy traffic) alongside Fail2ban's `sshd` systemd jail.
+
+---
+
+## 📱 Free Phone Push Notifications
+
+SENTINEL supports **100% free** real-time push notifications to iOS and Android directly from **`/alerts`**:
+
+- **`ntfy` (Recommended — No Account Needed)**:
+  1. Install the free **ntfy** app (iOS App Store, Google Play, or F-Droid).
+  2. Open **Alert Center (`/alerts`)** in SENTINEL and copy your auto-generated private topic name.
+  3. Tap **`+`** in the ntfy app, paste your topic, enable **ntfy Phone Push** in SENTINEL, and click **Send Test to Phone**.
+- **Telegram Bot**: Paste your `@BotFather` token and Chat ID.
+- **Discord / Slack / Generic Webhook**: Paste any webhook URL for rich color-coded alert embeds.
+
+---
+
+## 🔐 Security
+
+Because SENTINEL provides an interactive Linux terminal and Docker container controls:
+- **Always** keep it bound to `127.0.0.1` behind HTTPS (Apache2 / Nginx / Caddy / Cloudflare Tunnel).
+- For public internet exposure, pair SENTINEL's built-in login page with **Cloudflare Access (Passkey / Zero Trust)** or access it exclusively over a private VPN (**Tailscale / WireGuard**).
+- All runtime credentials and private state (`auth.json`, `.sessions.json`, `notifications_config.json`, `*_history.json`) are stored locally with `0600` permissions and excluded from Git via [`.gitignore`](./.gitignore).
+
+---
+
+## 📁 Project Structure
+
+```text
+Sentinel/
+├── run.py                    # Main CLI entrypoint (--host, --port)
+├── sentinel_auth.py          # CLI user account manager
+├── sentinel.service          # Systemd unit file
+├── deploy/                   # Apache2 vhost, installer, scoped APT & UFW/Fail2ban scripts
+├── sentinel/                 # Zero-dependency Python backend
+│   ├── server.py             # Async HTTP/1.1 + RFC 6455 WebSocket server
+│   ├── auth.py               # PBKDF2-SHA256 auth, sessions, rate limiter & audit log
+│   ├── monitor.py            # /proc & /sys real-time Linux telemetry
+│   ├── terminal.py           # Async PTY session manager
+│   ├── docker_mgr.py         # Parallel Docker Unix-socket client + stats cache
+│   ├── logs_mgr.py           # Systemd journal, /var/log & Docker log aggregator
+│   ├── uptime_mgr.py         # HTTP/HTTPS availability probes & outage history
+│   ├── alerts_mgr.py         # Configurable threshold evaluation engine
+│   ├── notifier.py           # Free phone push dispatcher (ntfy, Telegram, Webhook)
+│   ├── security_mgr.py       # Hardening checks, port mapper & SSH intrusion stats
+│   ├── updates_mgr.py        # APT packages, upgrades & Docker images
+│   ├── hardware_mgr.py       # DMI motherboard/BIOS, CPU, RAM, drives & PCI/USB
+│   ├── network_mgr.py        # Host interfaces, routes, ARP neighbors & Docker nets
+│   ├── connections_mgr.py    # SSH, Sentinel auth, web access & live TCP peers
+│   ├── backups_mgr.py        # Local & rclone backup freshness monitor
+│   └── power_mgr.py          # Real-history electricity consumption & cost engine
+└── static/                   # Vanilla HTML/CSS/JS frontend (no build step)
+    ├── index.html            # Main 13-module SPA shell
+    ├── login.html            # Dark pink-and-blue login & first-run setup page
+    ├── css/style.css         # Obsidian dark pink & blue design system + mobile nav
+    └── js/                   # Modular per-page scripts & Canvas visualizers
+```
+
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. See [`LICENSE`](./LICENSE) for details.
