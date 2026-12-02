@@ -31,7 +31,7 @@ A zero-dependency, self-hosted Linux monitoring, terminal, Docker, observability
 Requires only **Python 3.10+** (zero third-party packages):
 
 ```bash
-git clone <your-repo-url> sentinel
+git clone https://github.com/AzuuuKo/Sentinel.git sentinel
 cd sentinel
 python3 run.py --host 127.0.0.1 --port 8095
 ```
