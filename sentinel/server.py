@@ -499,6 +499,7 @@ class SentinelServer:
             data = await loop.run_in_executor(None, self.docker.container_action, cid, action, force)
             if data.get("ok"):
                 data["docker"] = await loop.run_in_executor(None, self.docker.list_containers, True)
+                await loop.run_in_executor(None, self.alerts.evaluate, None, None, data["docker"])
             await self._send_json(writer, data, 200 if data.get("ok") else 400)
             return
 

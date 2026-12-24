@@ -116,6 +116,8 @@ class DockerManager:
         self._stats_cache: dict[str, tuple[float, int, int, float]] = {}
         self._stats_ts: float = 0.0
         self._stats_refreshing = False
+        self._manual_lock = threading.Lock()
+        self._manually_stopped: set[str] = set()
         self._fast_pool = concurrent.futures.ThreadPoolExecutor(max_workers=12, thread_name_prefix="sentinel-dk-fast")
         self._stats_pool = concurrent.futures.ThreadPoolExecutor(max_workers=24, thread_name_prefix="sentinel-dk-stat")
 
@@ -338,9 +340,20 @@ class DockerManager:
             started_ts = _parse_iso_timestamp(st_obj.get("StartedAt"))
             finished_ts = _parse_iso_timestamp(st_obj.get("FinishedAt"))
             exit_code = st_obj.get("ExitCode")
-            health = (st_obj.get("Health") or {}).get("Status", "")
+            oom_killed = bool(st_obj.get("OOMKilled", False))
+            state_error = str(st_obj.get("Error") or "")
+            # Docker retains stale Health.Status="unhealthy" after a clean stop; only meaningful while running
+            health = (st_obj.get("Health") or {}).get("Status", "") if state == "running" else ""
             restart_count = insp.get("RestartCount", 0)
             restart_policy = (insp.get("HostConfig", {}).get("RestartPolicy") or {}).get("Name", "")
+
+            c_keys = {k for k in (cid, short_id, name) if k}
+            with self._manual_lock:
+                if state == "running":
+                    self._manually_stopped.difference_update(c_keys)
+                    manually_stopped = False
+                else:
+                    manually_stopped = bool(self._manually_stopped & c_keys)
 
             if state == "running" and cid in stats_snap:
                 cpu_pct, mem_used, mem_limit, mem_pct = stats_snap[cid]
@@ -388,6 +401,9 @@ class DockerManager:
                 "lifetime_seconds": lifetime_sec,
                 "age_seconds": max(0, int(now - created_ts)) if created_ts else 0,
                 "exit_code": exit_code,
+                "oom_killed": oom_killed,
+                "state_error": state_error,
+                "manually_stopped": manually_stopped,
                 "restart_count": restart_count,
                 "restart_policy": restart_policy,
                 "ports": ports,
@@ -471,6 +487,9 @@ class DockerManager:
             # Try inspecting StartedAt for exact lifetime
             started_ts = None
             created_ts = None
+            exit_code = None
+            oom_killed = False
+            state_error = ""
             restart_count = 0
             restart_policy = ""
             health = ""
@@ -478,13 +497,26 @@ class DockerManager:
             if irc == 0:
                 try:
                     insp = json.loads(iout)[0]
+                    st_obj = insp.get("State", {})
                     created_ts = _parse_iso_timestamp(insp.get("Created"))
-                    started_ts = _parse_iso_timestamp(insp.get("State", {}).get("StartedAt"))
-                    health = (insp.get("State", {}).get("Health") or {}).get("Status", "")
+                    started_ts = _parse_iso_timestamp(st_obj.get("StartedAt"))
+                    exit_code = st_obj.get("ExitCode")
+                    oom_killed = bool(st_obj.get("OOMKilled", False))
+                    state_error = str(st_obj.get("Error") or "")
+                    health = (st_obj.get("Health") or {}).get("Status", "") if state == "running" else ""
                     restart_count = insp.get("RestartCount", 0)
                     restart_policy = (insp.get("HostConfig", {}).get("RestartPolicy") or {}).get("Name", "")
                 except Exception:
                     pass
+
+            cname = item.get("Names", short_id)
+            c_keys = {k for k in (cid, short_id, cname) if k}
+            with self._manual_lock:
+                if state == "running":
+                    self._manually_stopped.difference_update(c_keys)
+                    manually_stopped = False
+                else:
+                    manually_stopped = bool(self._manually_stopped & c_keys)
 
             lifetime_sec = 0
             if state in ("running", "paused") and started_ts:
@@ -495,7 +527,7 @@ class DockerManager:
             containers.append({
                 "id": cid,
                 "short_id": short_id,
-                "name": item.get("Names", short_id),
+                "name": cname,
                 "image": item.get("Image", ""),
                 "command": item.get("Command", "").strip('"'),
                 "state": state,
@@ -506,7 +538,10 @@ class DockerManager:
                 "finished_at": None,
                 "lifetime_seconds": lifetime_sec,
                 "age_seconds": max(0, int(now - created_ts)) if created_ts else 0,
-                "exit_code": None,
+                "exit_code": exit_code,
+                "oom_killed": oom_killed,
+                "state_error": state_error,
+                "manually_stopped": manually_stopped,
                 "restart_count": restart_count,
                 "restart_policy": restart_policy,
                 "ports": ports,
@@ -553,6 +588,13 @@ class DockerManager:
                     if action in ("stop", "remove", "pause"):
                         with self._stats_lock:
                             self._stats_cache.pop(safe_id, None)
+                        with self._manual_lock:
+                            self._manually_stopped.add(safe_id)
+                            self._manually_stopped.add(safe_id[:12])
+                    elif action in ("start", "restart", "unpause"):
+                        with self._manual_lock:
+                            self._manually_stopped.discard(safe_id)
+                            self._manually_stopped.discard(safe_id[:12])
                     return {"ok": True, "action": action, "id": safe_id}
                 msg = raw.decode("utf-8", errors="replace")
                 try:
@@ -568,6 +610,14 @@ class DockerManager:
         )
         rc, out, err = self._run_cli(cli_args, timeout=20.0)
         if rc == 0:
+            if action in ("stop", "remove", "pause"):
+                with self._manual_lock:
+                    self._manually_stopped.add(safe_id)
+                    self._manually_stopped.add(safe_id[:12])
+            elif action in ("start", "restart", "unpause"):
+                with self._manual_lock:
+                    self._manually_stopped.discard(safe_id)
+                    self._manually_stopped.discard(safe_id[:12])
             return {"ok": True, "action": action, "id": safe_id, "output": out.strip()}
         return {"ok": False, "error": (err or out).strip() or f"docker {action} failed"}
 

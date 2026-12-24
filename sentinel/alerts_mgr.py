@@ -578,31 +578,61 @@ class AlertsManager:
             if docker_snap and docker_snap.get("available"):
                 dk_rule = rmap["docker_unhealthy"]
                 seen_dk: set[str] = set()
+                # Exit codes that represent a normal/graceful stop (0 = clean, 143 = SIGTERM, 130 = SIGINT)
+                clean_exit_codes = {None, 0, 130, 143}
                 for c in docker_snap.get("containers") or []:
                     cid = c["short_id"]
                     name = c["name"]
-                    state = c.get("state", "")
-                    health = c.get("health", "")
+                    state = str(c.get("state", "")).lower()
+                    health = str(c.get("health", "")).lower()
+                    exit_code = c.get("exit_code")
+                    oom_killed = bool(c.get("oom_killed", False))
+                    state_error = str(c.get("state_error") or "")
+                    restart_policy = str(c.get("restart_policy") or "").lower()
+                    manually_stopped = bool(c.get("manually_stopped", False))
                     k = f"docker:{cid}"
                     seen_dk.add(k)
 
                     if state == "running":
                         self._seen_running_containers.add(cid)
 
-                    if health == "unhealthy":
+                    # Only evaluate Docker health checks while the container is actually running;
+                    # Docker retains stale Health.Status="unhealthy" on cleanly stopped containers.
+                    if state == "running" and health == "unhealthy":
                         self._eval_condition(
                             k, dk_rule, True, "critical",
                             f"Container Unhealthy: {name}",
                             f"Docker container {name} ({cid}) is reporting unhealthy",
                             "unhealthy",
                         )
-                    elif cid in self._seen_running_containers and state in ("exited", "dead") and (c.get("exit_code") not in (None, 0)):
+                    elif state == "dead":
                         self._eval_condition(
-                            k, dk_rule, True, "warning",
-                            f"Container Crashed: {name}",
-                            f"Container {name} ({cid}) exited with code {c.get('exit_code')}",
-                            f"exit {c.get('exit_code')}",
+                            k, dk_rule, True, "critical",
+                            f"Container Dead: {name}",
+                            f"Docker container {name} ({cid}) is in dead state" + (f" ({state_error})" if state_error else ""),
+                            "dead",
                         )
+                    elif cid in self._seen_running_containers and state == "exited":
+                        # Containers with 'always'/'unless-stopped' only remain in 'exited' when manually stopped
+                        auto_restart_manual = restart_policy in ("always", "unless-stopped") and not oom_killed and not state_error
+                        is_clean_stop = manually_stopped or auto_restart_manual or (exit_code in clean_exit_codes and not oom_killed and not state_error)
+                        if is_clean_stop:
+                            self._seen_running_containers.discard(cid)
+                            self._resolve(k)
+                        elif oom_killed:
+                            self._eval_condition(
+                                k, dk_rule, True, "critical",
+                                f"Container OOM Killed: {name}",
+                                f"Container {name} ({cid}) was killed by Out-Of-Memory killer (exit {exit_code})",
+                                "OOMKilled",
+                            )
+                        else:
+                            self._eval_condition(
+                                k, dk_rule, True, "warning",
+                                f"Container Crashed: {name}",
+                                f"Container {name} ({cid}) exited unexpectedly with code {exit_code}",
+                                f"exit {exit_code}",
+                            )
                     else:
                         self._resolve(k)
 
