@@ -46,14 +46,14 @@ Most homelab monitoring stacks require half a dozen separate services (Grafana, 
 | :--- | :---: | :--- |
 | **System Monitor** | `/` | Real-time CPU (per-core heatmap + stacked user/sys/iowait bar), Memory & Swap, 60-sample glowing Canvas waveforms (CPU/RAM + Network & Disk I/O), thermal sensors, mounted disks, and normalized `0–100%` active processes. |
 | **Linux Terminal** | `/terminal` | Full interactive Linux PTY shell over native RFC 6455 WebSockets (`/ws/terminal`) with custom ANSI/VT100 color rendering, dynamic resize, quick-run diagnostic chips, direct container shells (`docker exec -it`), and HTTP fallback. |
-| **Docker Fleet** | `/docker` | Fast parallel Unix-socket Engine client with background stats caching (~60 ms refreshes), live ticking container lifetimes, one-click full ID copy, CPU/RAM bars, ports/networks/health badges, Start/Stop/Restart/Pause/Remove, live Logs modal, Inspect modal, and Cards/Table views. |
+| **Docker Fleet** | `/docker` | Fast parallel Unix-socket Engine client (with CLI fallback) and background stats caching (~60 ms refreshes), live ticking container lifetimes, one-click full ID copy, CPU/RAM bars, running-only health badges, ports/networks, Start/Stop/Restart/Pause/Remove, live Logs modal, Inspect modal, and Cards/Table views. |
 
 ### Observability & Security
 | Module | Route | Capabilities |
 | :--- | :---: | :--- |
 | **Logs Visualizer** | `/logs` | Unified viewer for Systemd Journal (`journalctl`), `/var/log` files, and Docker container logs with a stacked severity histogram, regex/text highlight search, auto-tail, and `.log` export. |
 | **Service Uptime** | `/uptime` | HTTP/HTTPS availability probes with 45-bar visual heartbeat strips, response-time stats (current/avg/min/max), HTTPS TLS certificate expiry countdown, and complete outage/interruption history. |
-| **Alert Center** | `/alerts` | Live threshold engine (CPU, RAM, Disk, Thermals, Load, Uptime, TLS expiry, Docker health, Stale Backups) with global topbar bell, customizable rules, alert history timeline, and **100% free phone push notifications**. |
+| **Alert Center** | `/alerts` | Live threshold & condition engine (CPU, RAM, Disk, Thermals, Load, Uptime, TLS expiry, Docker health/OOM/crashes ignoring clean/manual stops, Stale Backups) with per-rule **sustain checks**, **anti-flapping hysteresis**, **notification cooldowns** (escalation, reminders, ack & recovery), global topbar bell, history timeline, and **100% free phone push notifications**. |
 | **Security Watch** | `/security` | Automated **Security Posture Score (0–100)**, SSH hardening checks, deduplicated Listening Ports with Docker container owners & `LAN`/`VPN`/`LOCAL` scope tags, 24h SSH brute-force tracking, UFW/Fail2ban status, and Sentinel auth audit log. |
 
 ### Infrastructure & Energy
@@ -109,6 +109,14 @@ python3 sentinel_auth.py list
 python3 sentinel_auth.py delete <username>
 ```
 
+### Environment Variables
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `SENTINEL_HOST` | `0.0.0.0` | Default bind address when `--host` is not passed to `run.py`. |
+| `SENTINEL_PORT` | `8080` | Default listening port when `--port` is not passed to `run.py`. |
+| `DOCKER_SOCKET` | `/var/run/docker.sock` | Path to the Docker Engine Unix socket. |
+| `SENTINEL_PUBLIC_URL` | *(empty)* | Optional dashboard URL attached as the tap/click link on `ntfy` push notifications. |
+
 ---
 
 ## 🛠 Production Deployment
@@ -123,12 +131,14 @@ sudo SENTINEL_DOMAIN=sentinel.example.com /opt/Sentinel/deploy/install.sh
 This installs `sentinel.service` bound strictly to `127.0.0.1:8095` (with `docker`, `adm`, and `systemd-journal` supplementary groups for non-root read access to Docker and system logs) and configures Apache2 with WebSocket proxying for `/ws/terminal`.
 
 ### 2. Optional: Scoped 1-Click APT Updates from the UI
+Review the target Linux user in [`deploy/enable-apt-updates.sh`](./deploy/enable-apt-updates.sh) (defaults to `ob1`), then run:
 ```bash
 sudo /opt/Sentinel/deploy/enable-apt-updates.sh
 ```
 Creates a strictly scoped `/etc/sudoers.d/sentinel-apt` rule allowing non-interactive `apt-get` upgrades only — never full root access.
 
 ### 3. Optional: Host Firewall (UFW) + Fail2ban
+Review the LAN/VPN subnet rules in [`deploy/setup-security.sh`](./deploy/setup-security.sh) to match your network, then run:
 ```bash
 sudo /opt/Sentinel/deploy/setup-security.sh
 ```
@@ -146,6 +156,7 @@ SENTINEL supports **100% free** real-time push notifications to iOS and Android 
   3. Tap **`+`** in the ntfy app, paste your topic, enable **ntfy Phone Push** in SENTINEL, and click **Send Test to Phone**.
 - **Telegram Bot**: Paste your `@BotFather` token and Chat ID.
 - **Discord / Slack / Generic Webhook**: Paste any webhook URL for rich color-coded alert embeds.
+- **Granular Event Routing**: Toggle push delivery per event category (`critical`, `warning`, `resolved`, and `security` events such as failed Sentinel logins or brute-force lockouts). Set `SENTINEL_PUBLIC_URL` to make `ntfy` notifications open your dashboard on tap.
 
 ---
 
@@ -153,8 +164,9 @@ SENTINEL supports **100% free** real-time push notifications to iOS and Android 
 
 Because SENTINEL provides an interactive Linux terminal and Docker container controls:
 - **Always** keep it bound to `127.0.0.1` behind HTTPS (Apache2 / Nginx / Caddy / Cloudflare Tunnel).
+- Built-in authentication uses **PBKDF2-SHA256** (310,000 iterations), `HttpOnly` + `SameSite=Lax` (`Secure` over HTTPS) session cookies (24h default / 14d remember-me), and IP brute-force rate limiting (8 failed attempts per 5 minutes) with optional push alerts on failures and lockouts.
 - For public internet exposure, pair SENTINEL's built-in login page with **Cloudflare Access (Passkey / Zero Trust)** or access it exclusively over a private VPN (**Tailscale / WireGuard**).
-- All runtime credentials and private state (`auth.json`, `.sessions.json`, `notifications_config.json`, `*_history.json`) are stored locally with `0600` permissions and excluded from Git via [`.gitignore`](./.gitignore).
+- Sensitive credentials, sessions, audit logs, and notification secrets (`auth.json`, `.sessions.json`, `auth_audit.json`, `notifications_config.json`) are stored locally with `0600` permissions, and all runtime state/config/history files are excluded from Git via [`.gitignore`](./.gitignore).
 
 ---
 
@@ -171,10 +183,10 @@ Sentinel/
 │   ├── auth.py               # PBKDF2-SHA256 auth, sessions, rate limiter & audit log
 │   ├── monitor.py            # /proc & /sys real-time Linux telemetry
 │   ├── terminal.py           # Async PTY session manager
-│   ├── docker_mgr.py         # Parallel Docker Unix-socket client + stats cache
+│   ├── docker_mgr.py         # Parallel Docker Unix-socket client, CLI fallback & stats cache
 │   ├── logs_mgr.py           # Systemd journal, /var/log & Docker log aggregator
 │   ├── uptime_mgr.py         # HTTP/HTTPS availability probes & outage history
-│   ├── alerts_mgr.py         # Configurable threshold evaluation engine
+│   ├── alerts_mgr.py         # Alert engine (sustain, hysteresis, cooldowns & smart Docker checks)
 │   ├── notifier.py           # Free phone push dispatcher (ntfy, Telegram, Webhook)
 │   ├── security_mgr.py       # Hardening checks, port mapper & SSH intrusion stats
 │   ├── updates_mgr.py        # APT packages, upgrades & Docker images
