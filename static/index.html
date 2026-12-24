@@ -795,7 +795,7 @@
               <div class="card-header">
                 <div>
                   <h2 class="card-title">Alert Threshold Rules</h2>
-                  <span class="card-sub">Customize warning/critical thresholds &amp; sustained samples</span>
+                  <span class="card-sub">Thresholds, consecutive readings before alerting &amp; notification cooldown (min)</span>
                 </div>
                 <button class="btn btn-blue btn-sm" id="btn-alerts-save">Save Rules</button>
               </div>
@@ -807,7 +807,8 @@
                       <th>Rule</th>
                       <th>Warning</th>
                       <th>Critical</th>
-                      <th>Sustain</th>
+                      <th title="Consecutive breaching readings required before triggering (system metrics sampled every 5s)">Sustain</th>
+                      <th title="Minimum wait in minutes before sending another notification if still active (0 = notify once)">Cooldown</th>
                     </tr>
                   </thead>
                   <tbody id="alerts-rules-body"></tbody>

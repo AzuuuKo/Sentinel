@@ -46,7 +46,17 @@
       activeWrap.innerHTML = `<div class="alert-nominal">All Systems Nominal — No active threshold alerts</div>`;
     } else {
       activeWrap.innerHTML = active
-        .map((a) => `
+        .map((a) => {
+          const metaParts = [escapeHtml(a.message), `Started ${fmtTs(a.started_at)}`];
+          if (a.notify_count > 0) {
+            metaParts.push(`Notified ${a.notify_count}×`);
+            if (a.next_notify_in_sec != null && !a.acknowledged) {
+              metaParts.push(`Next reminder in ${formatDuration(a.next_notify_in_sec)}`);
+            }
+          } else if (a.next_notify_in_sec != null && !a.acknowledged) {
+            metaParts.push(`Cooldown (${formatDuration(a.next_notify_in_sec)} left)`);
+          }
+          return `
           <div class="alert-item sev-${escapeHtml(a.severity)}">
             <div>
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
@@ -55,28 +65,37 @@
                 <span class="chip chip-pink mono">${escapeHtml(a.value)}</span>
                 ${a.acknowledged ? `<span class="chip chip-blue">ACK</span>` : ""}
               </div>
-              <div class="card-sub">${escapeHtml(a.message)} · Started ${fmtTs(a.started_at)}</div>
+              <div class="card-sub">${metaParts.join(" · ")}</div>
             </div>
             <div>
               ${!a.acknowledged ? `<button class="btn btn-xs btn-blue" data-ack-key="${escapeHtml(a.key)}">Acknowledge</button>` : ""}
             </div>
-          </div>`)
+          </div>`;
+        })
         .join("");
     }
 
     // Rules table (avoid clobbering while user is editing inputs)
     if (!rulesDirty) {
+      const evalSec = Number(alertsData.eval_interval_sec) || 5;
+      const metricBased = new Set(["cpu", "memory", "disk", "thermal", "load_per_core"]);
       const tbody = document.getElementById("alerts-rules-body");
       tbody.innerHTML = (alertsData.rules || [])
         .map((r) => {
           const isToggleOnly = r.metric === "uptime" || r.metric === "docker" || r.metric === "backup";
+          const sustain = Number.isFinite(Number(r.sustain)) ? Number(r.sustain) : 1;
+          const cooldown = Number.isFinite(Number(r.cooldown_min)) ? Number(r.cooldown_min) : 10;
+          const sustainHint = metricBased.has(r.metric)
+            ? `<span class="text-muted mono" title="${sustain} consecutive readings × ${evalSec}s">×${evalSec}s</span>`
+            : `<span class="text-muted mono" title="${sustain} consecutive checks">×chk</span>`;
           return `
             <tr data-rule-id="${escapeHtml(r.id)}">
               <td><input type="checkbox" class="rule-enabled" ${r.enabled ? "checked" : ""} /></td>
               <td><strong>${escapeHtml(r.name)}</strong></td>
-              <td>${isToggleOnly ? `<span class="text-muted mono">auto</span>` : `<input type="number" step="any" class="input input-sm mono rule-num-input rule-warn" value="${r.warn}" /> <span class="text-muted mono">${escapeHtml(r.unit)}</span>`}</td>
-              <td>${isToggleOnly ? `<span class="text-muted mono">auto</span>` : `<input type="number" step="any" class="input input-sm mono rule-num-input rule-crit" value="${r.crit}" /> <span class="text-muted mono">${escapeHtml(r.unit)}</span>`}</td>
-              <td>${isToggleOnly ? `<span class="text-muted mono">1</span>` : `<input type="number" min="1" max="60" class="input input-sm mono rule-num-input rule-sustain" value="${r.sustain}" />`}</td>
+              <td class="rule-cell-nowrap">${isToggleOnly ? `<span class="text-muted mono">auto</span>` : `<input type="number" step="any" class="input input-sm mono rule-num-input rule-warn" value="${r.warn}" /> <span class="text-muted mono">${escapeHtml(r.unit)}</span>`}</td>
+              <td class="rule-cell-nowrap">${isToggleOnly ? `<span class="text-muted mono">auto</span>` : `<input type="number" step="any" class="input input-sm mono rule-num-input rule-crit" value="${r.crit}" /> <span class="text-muted mono">${escapeHtml(r.unit)}</span>`}</td>
+              <td class="rule-cell-nowrap"><input type="number" min="1" max="60" class="input input-sm mono rule-num-input rule-sustain" value="${sustain}" /> ${sustainHint}</td>
+              <td class="rule-cell-nowrap"><input type="number" min="0" max="1440" class="input input-sm mono rule-num-input rule-cooldown" value="${cooldown}" /> <span class="text-muted mono">min</span></td>
             </tr>`;
         })
         .join("");
@@ -89,15 +108,18 @@
       hbody.innerHTML = `<tr><td colspan="6" class="text-muted" style="text-align:center;padding:22px">No alert events recorded yet.</td></tr>`;
     } else {
       hbody.innerHTML = history
-        .map((h) => `
+        .map((h) => {
+          const pillCls = h.status === "resolved" ? "st-running" : (h.status === "reminder" ? "st-paused" : "st-exited");
+          return `
           <tr>
             <td class="mono">${fmtTs(h.ts)}</td>
-            <td><span class="status-pill ${h.status === "resolved" ? "st-running" : "st-exited"}">${escapeHtml(h.status)}</span></td>
+            <td><span class="status-pill ${pillCls}">${escapeHtml(h.status)}</span></td>
             <td><span class="chip ${h.severity === "critical" ? "chip-pink" : "chip-neutral"} mono">${escapeHtml(h.severity)}</span></td>
             <td><strong>${escapeHtml(h.title)}</strong></td>
             <td class="mono">${escapeHtml(h.value || "-")}</td>
             <td class="text-muted">${escapeHtml(h.message)}${h.duration_sec ? ` (${formatDuration(h.duration_sec)})` : ""}</td>
-          </tr>`)
+          </tr>`;
+        })
         .join("");
     }
   }
@@ -187,9 +209,17 @@
       const w = tr.querySelector(".rule-warn");
       const c = tr.querySelector(".rule-crit");
       const s = tr.querySelector(".rule-sustain");
+      const cd = tr.querySelector(".rule-cooldown");
       if (w) obj.warn = parseFloat(w.value);
       if (c) obj.crit = parseFloat(c.value);
-      if (s) obj.sustain = parseInt(s.value, 10) || 1;
+      if (s) {
+        const parsedS = parseInt(s.value, 10);
+        obj.sustain = Number.isFinite(parsedS) ? Math.max(1, parsedS) : 1;
+      }
+      if (cd) {
+        const parsedCd = parseInt(cd.value, 10);
+        obj.cooldown_min = Number.isFinite(parsedCd) ? Math.max(0, parsedCd) : 10;
+      }
       return obj;
     });
     try {

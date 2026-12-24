@@ -1190,9 +1190,12 @@ html, body {
   font-weight: 600;
 }
 .rule-num-input {
-  width: 72px;
-  padding: 4px 8px;
+  width: 62px;
+  padding: 4px 6px;
   text-align: right;
+}
+.rule-cell-nowrap {
+  white-space: nowrap;
 }
 
 /* Security */

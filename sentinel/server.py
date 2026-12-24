@@ -10,10 +10,11 @@ import mimetypes
 import os
 import re
 import struct
+import time
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from .alerts_mgr import AlertsManager
+from .alerts_mgr import AlertsManager, METRIC_EVAL_INTERVAL_SEC
 from .auth import AuthManager
 from .backups_mgr import BackupsManager
 from .connections_mgr import ConnectionHistoryManager
@@ -144,11 +145,15 @@ class SentinelServer:
 
     async def _sample_loop(self) -> None:
         loop = asyncio.get_running_loop()
+        last_alert_eval = 0.0
         while True:
             try:
                 self._latest_metrics = await loop.run_in_executor(None, self.monitor.sample)
                 self.power.record_sample(self._latest_metrics)
-                await loop.run_in_executor(None, self.alerts.evaluate, self._latest_metrics, None, None)
+                now_mono = time.monotonic()
+                if now_mono - last_alert_eval >= METRIC_EVAL_INTERVAL_SEC:
+                    last_alert_eval = now_mono
+                    await loop.run_in_executor(None, self.alerts.evaluate, self._latest_metrics, None, None)
             except Exception:
                 pass
             await asyncio.sleep(1.5)
