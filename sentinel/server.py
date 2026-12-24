@@ -12,7 +12,7 @@ import re
 import struct
 import time
 from typing import Any
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 from .alerts_mgr import AlertsManager, METRIC_EVAL_INTERVAL_SEC
 from .auth import AuthManager
@@ -25,6 +25,7 @@ from .monitor import SystemMonitor
 from .network_mgr import NetworkMapper
 from .notifier import Notifier
 from .power_mgr import PowerManager
+from .proxy_mgr import PROXY_SHIM_JS, ServiceProxy
 from .security_mgr import SecurityMonitor
 from .terminal import PtySession, run_one_shot_command
 from .updates_mgr import UpdatesManager
@@ -105,7 +106,8 @@ class SentinelServer:
         self.port = port
         self.auth = AuthManager(self.data_dir)
         self.monitor = SystemMonitor(history_size=60)
-        self.docker = DockerManager()
+        self.docker = DockerManager(data_dir=self.data_dir)
+        self.service_proxy = ServiceProxy(self.docker, session_cookie=SESSION_COOKIE)
         self.logs = LogsManager(self.docker)
         self.uptime = UptimeManager(self.data_dir, self_port=port if port > 0 else 8095)
         self.notifier = Notifier(self.data_dir)
@@ -273,27 +275,67 @@ class SentinelServer:
 
             parsed = urlparse(target)
             path = unquote(parsed.path)
-            query = parse_qs(parsed.query)
+            raw_query = parsed.query
+            query = parse_qs(raw_query)
             cookies = _parse_cookies(headers.get("cookie", ""))
             session_token = cookies.get(SESSION_COOKIE)
             session = self.auth.get_session(session_token)
 
-            if headers.get("upgrade", "").lower() == "websocket" and path == "/ws/terminal":
-                if session is None:
-                    await self._send_json(writer, {"error": "Unauthorized"}, 401, "Unauthorized")
+            if headers.get("upgrade", "").lower() == "websocket":
+                if path == "/ws/terminal":
+                    if session is None:
+                        await self._send_json(writer, {"error": "Unauthorized"}, 401, "Unauthorized")
+                        return
+                    await self._handle_ws_terminal(reader, writer, headers, query)
                     return
-                await self._handle_ws_terminal(reader, writer, headers, query)
-                return
+                m_svc_ws = re.match(r"^/svc/([^/]+)(/.*)?$", path)
+                if m_svc_ws and m_svc_ws.group(1) != "__shim.js":
+                    if session is None:
+                        await self._send_json(writer, {"error": "Unauthorized"}, 401, "Unauthorized")
+                        return
+                    await self.service_proxy.handle_ws(
+                        m_svc_ws.group(1),
+                        m_svc_ws.group(2) or "/",
+                        raw_query,
+                        headers,
+                        reader,
+                        writer,
+                    )
+                    return
 
+            is_svc_path = path.startswith("/svc/")
+            max_body = 50 * 1024 * 1024 if is_svc_path else 2 * 1024 * 1024
             body = b""
-            content_length = int(headers.get("content-length", "0") or "0")
-            if content_length > 0:
-                if content_length > 2 * 1024 * 1024:
-                    await self._send_json(writer, {"error": "Payload too large"}, 413, "Payload Too Large")
-                    return
-                body = await asyncio.wait_for(reader.readexactly(content_length), timeout=15.0)
+            if "chunked" in headers.get("transfer-encoding", "").lower():
+                chunks: list[bytes] = []
+                total_len = 0
+                while True:
+                    sz_line = await asyncio.wait_for(reader.readline(), timeout=15.0)
+                    if not sz_line:
+                        break
+                    sz_str = sz_line.decode("latin-1", errors="replace").split(";", 1)[0].strip()
+                    if not sz_str:
+                        continue
+                    c_sz = int(sz_str, 16)
+                    if c_sz == 0:
+                        await asyncio.wait_for(reader.readline(), timeout=10.0)
+                        break
+                    total_len += c_sz
+                    if total_len > max_body:
+                        await self._send_json(writer, {"error": "Payload too large"}, 413, "Payload Too Large")
+                        return
+                    chunks.append(await asyncio.wait_for(reader.readexactly(c_sz), timeout=60.0))
+                    await asyncio.wait_for(reader.readline(), timeout=10.0)
+                body = b"".join(chunks)
+            else:
+                content_length = int(headers.get("content-length", "0") or "0")
+                if content_length > 0:
+                    if content_length > max_body:
+                        await self._send_json(writer, {"error": "Payload too large"}, 413, "Payload Too Large")
+                        return
+                    body = await asyncio.wait_for(reader.readexactly(content_length), timeout=60.0 if is_svc_path else 15.0)
 
-            await self._route_http(method, path, query, headers, body, session, session_token, writer)
+            await self._route_http(method, path, query, headers, body, session, session_token, writer, raw_query=raw_query)
         except (asyncio.TimeoutError, asyncio.IncompleteReadError, ConnectionError):
             pass
         except Exception as exc:
@@ -325,7 +367,10 @@ class SentinelServer:
         session: dict[str, Any] | None,
         session_token: str | None,
         writer: asyncio.StreamWriter,
+        raw_query: str | None = None,
     ) -> None:
+        if raw_query is None:
+            raw_query = urlencode(query, doseq=True) if query else ""
         loop = asyncio.get_running_loop()
 
         # Public health endpoint
@@ -446,6 +491,27 @@ class SentinelServer:
                 await self._send_redirect(writer, f"/login?next={next_dest}")
             return
 
+        # ---------------- Authenticated Service Reverse Proxy (/svc/<container>/...) ----------------
+        if method in ("GET", "HEAD") and path == "/svc/__shim.js":
+            shim_bytes = b"" if method == "HEAD" else PROXY_SHIM_JS.encode("utf-8")
+            await self._send_http(writer, 200, "OK", shim_bytes, "application/javascript; charset=utf-8")
+            return
+
+        m_svc = re.match(r"^/svc/([^/]+)(/.*)?$", path)
+        if m_svc:
+            await self.service_proxy.handle_http(
+                method=method,
+                container_name=m_svc.group(1),
+                subpath=m_svc.group(2) or "",
+                raw_query=raw_query,
+                headers=headers,
+                body=body,
+                is_https=self._is_https(headers),
+                client_ip=self._client_ip(headers, writer),
+                writer=writer,
+            )
+            return
+
         # ---------------- System Monitor ----------------
         if method == "GET" and path == "/api/system":
             await self._send_json(writer, self._latest_metrics)
@@ -471,6 +537,17 @@ class SentinelServer:
             include_stats = query.get("stats", ["1"])[0] != "0"
             data = await loop.run_in_executor(None, self.docker.list_containers, include_stats)
             await self._send_json(writer, data)
+            return
+
+        if method == "POST" and path == "/api/docker/service-urls":
+            payload = self._parse_json_body(body)
+            if payload is None:
+                await self._send_json(writer, {"ok": False, "error": "Invalid JSON"}, 400, "Bad Request")
+                return
+            res = await loop.run_in_executor(None, self.docker.update_service_url_config, payload)
+            if res.get("ok"):
+                res["docker"] = await loop.run_in_executor(None, self.docker.list_containers, True)
+            await self._send_json(writer, res, 200 if res.get("ok") else 400)
             return
 
         m_logs = re.match(r"^/api/docker/containers/([^/]+)/logs$", path)

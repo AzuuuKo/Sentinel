@@ -16,6 +16,7 @@ alerts_history.json
 uptime_monitors.json
 uptime_history.json
 backups_config.json
+docker_services.json
 power_config.json
 power_history.json
 

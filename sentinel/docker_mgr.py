@@ -14,10 +14,192 @@ import subprocess
 import threading
 import time
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 
 DOCKER_SOCK = os.environ.get("DOCKER_SOCKET", "/var/run/docker.sock")
+
+# Ports that are never browser web UIs
+_NON_WEB_PORTS = {
+    21, 22, 25, 53, 110, 143, 465, 587, 993, 995, 1080, 1433, 3306,
+    5432, 5672, 6379, 6881, 8388, 9042, 11211, 25565, 25575, 27017, 51820,
+}
+
+# Common HTTP/HTTPS web UI ports (higher priority when a container exposes multiple ports)
+_PREFERRED_WEB_PORTS = {
+    80, 443, 3000, 5000, 5055, 7878, 8000, 8080, 8081, 8082, 8083, 8084,
+    8085, 8086, 8088, 8090, 8091, 8095, 8096, 8112, 8219, 8443, 8789,
+    8989, 9000, 9090, 9091, 9696,
+}
+
+_HTTPS_PORTS = {443, 8443, 9443}
+
+# Containers/images that are background daemons, proxies, or DBs without a user Web UI
+# (can still be given a Web UI via Docker labels or Sentinel custom URL overrides)
+_NON_WEB_IMAGE_HINTS = (
+    "gluetun", "cloudflared", "gotenberg", "cross-seed", "minecraft",
+    "postgres", "mysql", "mariadb", "redis", "mongo", "memcached",
+    "watchtower", "diun", "autoheal", "flaresolverr", "unbound",
+    "wireguard", "tailscale", "fail2ban",
+)
+
+_ENV_PORT_KEYS = ("WEBUI_PORT", "UI_PORT", "WEB_PORT", "HTTPS_PORT", "HTTP_PORT", "PORT", "SERVER_PORT")
+
+
+def _parse_env_list(env_list: list[str] | None) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for entry in env_list or []:
+        if "=" in entry:
+            k, v = entry.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def _parse_pihole_web_port(spec: str) -> tuple[int, str] | None:
+    """Parse Pi-hole v6 FTLCONF_webserver_port like '8086s,[::]:8086s' or '80o,443os'."""
+    candidates: list[tuple[int, str]] = []
+    for raw_part in spec.split(","):
+        part = raw_part.strip()
+        if not part:
+            continue
+        # Strip optional bind host (IPv6 [::]:port or IPv4 ip:port)
+        if "]:" in part:
+            part = part.rsplit("]:", 1)[1]
+        elif ":" in part:
+            part = part.rsplit(":", 1)[1]
+        m = re.match(r"^(\d+)([a-zA-Z]*)$", part)
+        if not m:
+            continue
+        port = int(m.group(1))
+        flags = m.group(2).lower()
+        if 1 <= port <= 65535:
+            scheme = "https" if "s" in flags else "http"
+            candidates.append((port, scheme))
+    if not candidates:
+        return None
+    # Deduplicate preserving order
+    seen: set[tuple[int, str]] = set()
+    uniq: list[tuple[int, str]] = []
+    for c in candidates:
+        if c not in seen:
+            seen.add(c)
+            uniq.append(c)
+    return uniq[0]
+
+
+def _parse_label_web_ui(labels: dict[str, str] | None) -> dict[str, Any] | None:
+    """Extract an explicit Web UI URL or port hint from standard Docker labels."""
+    if not labels:
+        return None
+    for key in ("sentinel.url", "sentinel.webui", "homepage.href", "net.unraid.docker.webui"):
+        val = (labels.get(key) or "").strip()
+        if not val:
+            continue
+        # Handle Unraid template syntax: http://[IP]:[PORT:8080]/admin
+        unraid_m = re.match(r"^(https?)://\[IP\]:\[PORT:(\d+)\](.*)$", val, re.IGNORECASE)
+        if unraid_m:
+            return {
+                "url": None,
+                "scheme": unraid_m.group(1).lower(),
+                "port": int(unraid_m.group(2)),
+                "path": unraid_m.group(3) or "",
+                "source": "label",
+            }
+        parsed = urlparse(val)
+        if parsed.scheme in ("http", "https") and parsed.netloc and "[" not in parsed.netloc:
+            return {
+                "url": val,
+                "scheme": parsed.scheme,
+                "port": parsed.port,
+                "path": parsed.path or "",
+                "source": "label",
+            }
+    # Traefik router Host(`example.com`) label
+    for k, v in labels.items():
+        if k.startswith("traefik.http.routers.") and k.endswith(".rule"):
+            hm = re.search(r"Host\([`'\"]([^`'\"]+)[`'\"]\)", str(v))
+            if hm:
+                host = hm.group(1).strip()
+                if host:
+                    return {
+                        "url": f"https://{host}",
+                        "scheme": "https",
+                        "port": 443,
+                        "path": "",
+                        "source": "label",
+                    }
+    return None
+
+
+def _is_non_web_container(name: str, image: str) -> bool:
+    hay = f"{name} {image}".lower()
+    return any(h in hay for h in _NON_WEB_IMAGE_HINTS)
+
+
+def _discover_host_ips() -> list[dict[str, str]]:
+    """Return non-loopback, non-Docker host IPv4 addresses categorized as vpn or lan."""
+    ips: list[dict[str, str]] = []
+    try:
+        out = subprocess.check_output(["ip", "-j", "addr"], stderr=subprocess.DEVNULL, text=True, timeout=3.0)
+        raw = json.loads(out)
+        if isinstance(raw, list):
+            for item in raw:
+                ifname = item.get("ifname", "")
+                if not ifname or ifname == "lo" or ifname.startswith(("docker", "br-", "veth", "virbr")):
+                    continue
+                kind = "vpn" if ifname.startswith(("tailscale", "wg", "tun", "zt")) else "lan"
+                for a in item.get("addr_info") or []:
+                    if a.get("family") == "inet":
+                        ip = a.get("local", "")
+                        if ip and not ip.startswith("127."):
+                            ips.append({"iface": ifname, "ip": ip, "kind": kind})
+    except Exception:
+        pass
+    order = {"vpn": 0, "lan": 1}
+    ips.sort(key=lambda x: (order.get(x["kind"], 9), x["iface"], x["ip"]))
+    return ips
+
+
+def _parse_cloudflared_ingress(config_path: str, host_ip_set: set[str]) -> dict[int, list[str]]:
+    """Parse a cloudflared YAML config file to map local target ports -> HTTPS hostnames."""
+    routes: dict[int, list[str]] = {}
+    try:
+        with open(config_path, "r", encoding="utf-8", errors="replace") as fh:
+            lines = fh.readlines()
+    except OSError:
+        return routes
+
+    in_ingress = False
+    cur_hostname: str | None = None
+    for raw_line in lines:
+        stripped = raw_line.split("#", 1)[0].strip()
+        if not stripped:
+            continue
+        if stripped.startswith("ingress:"):
+            in_ingress = True
+            cur_hostname = None
+            continue
+        if not in_ingress:
+            continue
+        # Exit ingress block on next top-level key
+        if not raw_line[0].isspace() and not stripped.startswith("-"):
+            break
+        if stripped.startswith("-"):
+            cur_hostname = None
+            stripped = stripped[1:].strip()
+        if stripped.startswith("hostname:"):
+            cur_hostname = stripped.split(":", 1)[1].strip().strip("\"'")
+        elif stripped.startswith("service:") and cur_hostname:
+            svc = stripped.split(":", 1)[1].strip().strip("\"'")
+            parsed = urlparse(svc)
+            if parsed.scheme in ("http", "https") and parsed.hostname and parsed.port:
+                if parsed.hostname in ("127.0.0.1", "localhost") or parsed.hostname in host_ip_set:
+                    url = f"https://{cur_hostname}"
+                    bucket = routes.setdefault(int(parsed.port), [])
+                    if url not in bucket:
+                        bucket.append(url)
+            cur_hostname = None
+    return routes
 
 
 class _UnixHTTPConnection(http.client.HTTPConnection):
@@ -109,8 +291,12 @@ def _calc_mem_stats(stats: dict[str, Any]) -> tuple[int, int, float]:
 class DockerManager:
     """Manages Docker containers via Unix socket API or CLI fallback."""
 
-    def __init__(self, socket_path: str = DOCKER_SOCK) -> None:
+    def __init__(self, socket_path: str = DOCKER_SOCK, data_dir: str | None = None) -> None:
         self.socket_path = socket_path
+        self.data_dir = os.path.abspath(data_dir) if data_dir else None
+        self.service_config_path = (
+            os.path.join(self.data_dir, "docker_services.json") if self.data_dir else None
+        )
         self.docker_bin = shutil.which("docker")
         self._stats_lock = threading.Lock()
         self._stats_cache: dict[str, tuple[float, int, int, float]] = {}
@@ -118,8 +304,417 @@ class DockerManager:
         self._stats_refreshing = False
         self._manual_lock = threading.Lock()
         self._manually_stopped: set[str] = set()
+        self._cfg_lock = threading.Lock()
+        self._service_config: dict[str, Any] = self._load_service_config()
+        self._env_cache_lock = threading.Lock()
+        self._host_ips_cache: list[dict[str, str]] = []
+        self._host_ips_ts: float = 0.0
+        self._tunnel_routes_cache: dict[int, list[str]] = {}
+        self._tunnel_routes_ts: float = 0.0
+        self._proxy_targets_cache: dict[str, dict[str, Any]] = {}
+        self._proxy_targets_ts: float = 0.0
         self._fast_pool = concurrent.futures.ThreadPoolExecutor(max_workers=12, thread_name_prefix="sentinel-dk-fast")
         self._stats_pool = concurrent.futures.ThreadPoolExecutor(max_workers=24, thread_name_prefix="sentinel-dk-stat")
+
+    def _load_service_config(self) -> dict[str, Any]:
+        default: dict[str, Any] = {"base_host": "", "overrides": {}}
+        if not self.service_config_path or not os.path.isfile(self.service_config_path):
+            return default
+        try:
+            with open(self.service_config_path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if not isinstance(data, dict):
+                return default
+            base_host = str(data.get("base_host") or "").strip()
+            raw_ov = data.get("overrides")
+            overrides: dict[str, dict[str, Any]] = {}
+            if isinstance(raw_ov, dict):
+                for k, v in raw_ov.items():
+                    if isinstance(k, str) and isinstance(v, dict):
+                        entry: dict[str, Any] = {}
+                        if v.get("url"):
+                            entry["url"] = str(v["url"]).strip()
+                        if v.get("hidden"):
+                            entry["hidden"] = True
+                        if entry:
+                            overrides[k] = entry
+            return {"base_host": base_host, "overrides": overrides}
+        except Exception:
+            return default
+
+    def _save_service_config(self) -> None:
+        if not self.service_config_path:
+            return
+        os.makedirs(os.path.dirname(self.service_config_path), exist_ok=True)
+        tmp = f"{self.service_config_path}.tmp.{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(self._service_config, fh, indent=2)
+        os.replace(tmp, self.service_config_path)
+
+    def get_service_config(self) -> dict[str, Any]:
+        with self._cfg_lock:
+            return {
+                "base_host": self._service_config.get("base_host", ""),
+                "overrides": {k: dict(v) for k, v in (self._service_config.get("overrides") or {}).items()},
+            }
+
+    def update_service_url_config(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Update global base_host or a single container's Web UI URL override."""
+        if not isinstance(payload, dict):
+            return {"ok": False, "error": "Invalid payload"}
+
+        with self._cfg_lock:
+            if "base_host" in payload and "container" not in payload:
+                host = str(payload.get("base_host") or "").strip()
+                if host and host not in ("__browser__", "__proxy__") and not re.match(r"^[a-zA-Z0-9._:\-\[\]]+$", host):
+                    return {"ok": False, "error": "Invalid host or IP address"}
+                self._service_config["base_host"] = host
+                self._save_service_config()
+                return {"ok": True, "service_config": self._service_config}
+
+            container = str(payload.get("container") or "").strip()
+            if not container:
+                return {"ok": False, "error": "Missing container name"}
+
+            overrides = self._service_config.setdefault("overrides", {})
+            if payload.get("reset"):
+                overrides.pop(container, None)
+            elif payload.get("hidden"):
+                overrides[container] = {"hidden": True}
+            else:
+                url = str(payload.get("url") or "").strip()
+                if not url:
+                    overrides.pop(container, None)
+                elif url.startswith("/svc/") and ".." not in url:
+                    overrides[container] = {"url": url}
+                else:
+                    parsed = urlparse(url)
+                    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+                        return {"ok": False, "error": "URL must start with http://, https://, or /svc/"}
+                    overrides[container] = {"url": url}
+
+            self._save_service_config()
+            snap = {
+                "base_host": self._service_config.get("base_host", ""),
+                "overrides": {k: dict(v) for k, v in overrides.items()},
+            }
+            return {"ok": True, "service_config": snap}
+
+    def _get_host_ips(self) -> list[dict[str, str]]:
+        now = time.monotonic()
+        with self._env_cache_lock:
+            if self._host_ips_cache and (now - self._host_ips_ts) < 60.0:
+                return list(self._host_ips_cache)
+        ips = _discover_host_ips()
+        with self._env_cache_lock:
+            self._host_ips_cache = ips
+            self._host_ips_ts = now
+        return list(ips)
+
+    def _get_tunnel_routes(self, inspect_map: dict[str, dict[str, Any]], host_ips: list[dict[str, str]]) -> dict[int, list[str]]:
+        now = time.monotonic()
+        with self._env_cache_lock:
+            if (now - self._tunnel_routes_ts) < 60.0 and self._tunnel_routes_ts > 0:
+                return {p: list(urls) for p, urls in self._tunnel_routes_cache.items()}
+
+        host_ip_set = {x["ip"] for x in host_ips if x.get("ip")}
+        routes: dict[int, list[str]] = {}
+        for insp in inspect_map.values():
+            if not insp:
+                continue
+            cname = str(insp.get("Name") or "").lstrip("/").lower()
+            image = str((insp.get("Config") or {}).get("Image") or "").lower()
+            if "cloudflared" not in cname and "cloudflared" not in image:
+                continue
+            st = (insp.get("State") or {}).get("Status", "").lower()
+            if st and st != "running":
+                continue
+
+            # Determine config path inside container from Cmd/Args
+            cmd_parts = list((insp.get("Config") or {}).get("Cmd") or []) + list(insp.get("Args") or [])
+            cfg_in_container = "/etc/cloudflared/config.yml"
+            for idx, arg in enumerate(cmd_parts):
+                if arg == "--config" and idx + 1 < len(cmd_parts):
+                    cfg_in_container = cmd_parts[idx + 1]
+                    break
+                if isinstance(arg, str) and arg.startswith("--config="):
+                    cfg_in_container = arg.split("=", 1)[1]
+                    break
+
+            cfg_dir = os.path.dirname(cfg_in_container) or "/etc/cloudflared"
+            cfg_base = os.path.basename(cfg_in_container) or "config.yml"
+            for mnt in insp.get("Mounts") or []:
+                dst = (mnt.get("Destination") or "").rstrip("/")
+                src = mnt.get("Source") or ""
+                if not src or not dst:
+                    continue
+                candidate: str | None = None
+                if dst == cfg_in_container and os.path.isfile(src):
+                    candidate = src
+                elif dst == cfg_dir.rstrip("/") and os.path.isdir(src):
+                    for fn in (cfg_base, "config.yml", "config.yaml"):
+                        p = os.path.join(src, fn)
+                        if os.path.isfile(p):
+                            candidate = p
+                            break
+                if candidate:
+                    parsed = _parse_cloudflared_ingress(candidate, host_ip_set)
+                    for port, urls in parsed.items():
+                        bucket = routes.setdefault(port, [])
+                        for u in urls:
+                            if u not in bucket:
+                                bucket.append(u)
+
+        with self._env_cache_lock:
+            self._tunnel_routes_cache = routes
+            self._tunnel_routes_ts = now
+        return {p: list(urls) for p, urls in routes.items()}
+
+    def _enrich_containers_web_ui(
+        self,
+        containers: list[dict[str, Any]],
+        inspect_map: dict[str, dict[str, Any]],
+        raw_tcp_ports_by_cid: dict[str, list[tuple[int, int]]],
+    ) -> tuple[list[dict[str, str]], str, dict[str, Any]]:
+        """Attach smartly discovered or user-configured Web UI endpoints to every container."""
+        host_ips = self._get_host_ips()
+        svc_cfg = self.get_service_config()
+        overrides = svc_cfg.get("overrides") or {}
+        saved_base_host = svc_cfg.get("base_host") or ""
+        default_base_host = saved_base_host or (host_ips[0]["ip"] if host_ips else "")
+        tunnel_routes = self._get_tunnel_routes(inspect_map, host_ips)
+        proxy_targets: dict[str, dict[str, Any]] = {}
+
+        # Lookup maps for resolving `network_mode: container:<id_or_name>`
+        cid_by_ref: dict[str, str] = {}
+        name_by_cid: dict[str, str] = {}
+        for c in containers:
+            cid = c["id"]
+            cname = c["name"]
+            name_by_cid[cid] = cname
+            cid_by_ref[cid] = cid
+            cid_by_ref[c["short_id"]] = cid
+            cid_by_ref[cname] = cid
+
+        # Pass 1: find containers sharing another container's network stack (e.g. qbittorrent -> gluetun)
+        shared_matches: dict[str, tuple[int, int, str]] = {}  # child_cid -> (pub_port, priv_port, parent_name)
+        claimed_parent_ports: set[tuple[str, int]] = set()
+        for c in containers:
+            cid = c["id"]
+            insp = inspect_map.get(cid, {})
+            net_mode = str((insp.get("HostConfig") or {}).get("NetworkMode") or "")
+            if not net_mode.startswith("container:"):
+                continue
+            ref = net_mode.split(":", 1)[1].strip()
+            parent_cid = cid_by_ref.get(ref)
+            if not parent_cid:
+                # Try prefix match on full container ID
+                for full_id in name_by_cid:
+                    if full_id.startswith(ref):
+                        parent_cid = full_id
+                        break
+            if not parent_cid:
+                continue
+            parent_ports = raw_tcp_ports_by_cid.get(parent_cid, [])
+            if not parent_ports:
+                continue
+
+            env = _parse_env_list((insp.get("Config") or {}).get("Env"))
+            env_ports: list[int] = []
+            for k in _ENV_PORT_KEYS:
+                if k in env and env[k].isdigit():
+                    env_ports.append(int(env[k]))
+
+            chosen: tuple[int, int] | None = None
+            # 1. Exact match against child's WEBUI_PORT / PORT env var
+            for ep in env_ports:
+                for pub, priv in parent_ports:
+                    if priv == ep or pub == ep:
+                        chosen = (pub, priv)
+                        break
+                if chosen:
+                    break
+            # 2. Otherwise pick preferred web port from parent that isn't a non-web port
+            if not chosen:
+                web_ports = [(pub, priv) for pub, priv in parent_ports if pub not in _NON_WEB_PORTS and priv not in _NON_WEB_PORTS]
+                for pub, priv in web_ports:
+                    if priv in _PREFERRED_WEB_PORTS or pub in _PREFERRED_WEB_PORTS:
+                        chosen = (pub, priv)
+                        break
+                if not chosen and web_ports:
+                    chosen = web_ports[0]
+
+            if chosen:
+                shared_matches[cid] = (chosen[0], chosen[1], name_by_cid.get(parent_cid, ref[:12]))
+                claimed_parent_ports.add((parent_cid, chosen[0]))
+
+        # Pass 2: compute web_ui and candidate endpoints for every container
+        for c in containers:
+            cid = c["id"]
+            cname = c["name"]
+            image = c.get("image", "")
+            insp = inspect_map.get(cid, {})
+            cfg = insp.get("Config") or {}
+            env = _parse_env_list(cfg.get("Env"))
+            labels = cfg.get("Labels") or {}
+            net_mode = str((insp.get("HostConfig") or {}).get("NetworkMode") or "")
+            ov = overrides.get(cname) or {}
+
+            candidates: list[dict[str, Any]] = []
+            seen_cand: set[str] = set()
+
+            def _add_cand(item: dict[str, Any]) -> None:
+                key = item.get("url") or f"{item.get('scheme')}://{item.get('port')}{item.get('path', '')}"
+                if key not in seen_cand:
+                    seen_cand.add(key)
+                    candidates.append(item)
+
+            # 1. Label-derived UI
+            label_ui = _parse_label_web_ui(labels)
+            if label_ui:
+                _add_cand(label_ui)
+
+            # 2. Auto-detect port-based endpoint(s)
+            is_non_web = _is_non_web_container(cname, image)
+            detected_ports: list[tuple[int, int, str, str, str]] = []  # (pub, priv, scheme, path, source, via?)
+            via_name = ""
+
+            if cid in shared_matches:
+                pub, priv, via_name = shared_matches[cid]
+                scheme = "https" if priv in _HTTPS_PORTS or pub in _HTTPS_PORTS else "http"
+                detected_ports.append((pub, priv, scheme, "", "shared_network"))
+            elif net_mode == "host":
+                is_pihole = "pihole" in cname.lower() or "pihole" in image.lower()
+                path = "/admin" if is_pihole else ""
+                if "FTLCONF_webserver_port" in env:
+                    parsed_ph = _parse_pihole_web_port(env["FTLCONF_webserver_port"])
+                    if parsed_ph:
+                        p_num, p_scheme = parsed_ph
+                        detected_ports.append((p_num, p_num, p_scheme, path, "host_env"))
+                if not detected_ports:
+                    for k in _ENV_PORT_KEYS:
+                        if k in env and env[k].isdigit():
+                            p_num = int(env[k])
+                            if 1 <= p_num <= 65535 and p_num not in _NON_WEB_PORTS:
+                                p_scheme = "https" if ("HTTPS" in k or p_num in _HTTPS_PORTS) else "http"
+                                detected_ports.append((p_num, p_num, p_scheme, path, "host_env"))
+                                break
+                if not detected_ports and is_pihole:
+                    detected_ports.append((80, 80, "http", "/admin", "host_env"))
+            else:
+                raw_ports = [
+                    (pub, priv)
+                    for pub, priv in raw_tcp_ports_by_cid.get(cid, [])
+                    if (cid, pub) not in claimed_parent_ports
+                    and pub not in _NON_WEB_PORTS
+                    and priv not in _NON_WEB_PORTS
+                ]
+                # Sort: env-matching port first, then preferred web ports, then ascending
+                env_port_set = {int(env[k]) for k in _ENV_PORT_KEYS if k in env and env[k].isdigit()}
+
+                def _port_rank(pair: tuple[int, int]) -> tuple[int, int, int]:
+                    pub, priv = pair
+                    r_env = 0 if (priv in env_port_set or pub in env_port_set) else 1
+                    r_pref = 0 if (priv in _PREFERRED_WEB_PORTS or pub in _PREFERRED_WEB_PORTS) else 1
+                    return (r_env, r_pref, pub)
+
+                raw_ports.sort(key=_port_rank)
+                for pub, priv in raw_ports:
+                    scheme = "https" if (priv in _HTTPS_PORTS or pub in _HTTPS_PORTS) else "http"
+                    path = "/admin" if ("pihole" in cname.lower() or "pihole" in image.lower()) else ""
+                    detected_ports.append((pub, priv, scheme, path, "port"))
+
+            # Add tunnel HTTPS, Sentinel Proxy, and direct port candidates (unless non-web daemon)
+            proxy_url: str | None = None
+            if detected_ports:
+                p_pub, _p_priv, p_scheme, p_path, _p_src = detected_ports[0]
+                clean_path = p_path.rstrip("/")
+                proxy_url = f"/svc/{quote(cname, safe='')}{clean_path}/"
+                proxy_targets[cname] = {
+                    "name": cname,
+                    "scheme": p_scheme,
+                    "port": int(p_pub),
+                    "path": clean_path,
+                    "state": c.get("state", "unknown"),
+                }
+
+            if not is_non_web:
+                for pub, _priv, _scheme, _path, _src in detected_ports:
+                    for t_url in tunnel_routes.get(pub, []):
+                        _add_cand({
+                            "url": t_url,
+                            "scheme": "https",
+                            "port": pub,
+                            "path": "",
+                            "source": "tunnel",
+                        })
+                for pub, _priv, scheme, path, src in detected_ports:
+                    entry: dict[str, Any] = {
+                        "url": None,
+                        "scheme": scheme,
+                        "port": pub,
+                        "path": path,
+                        "source": src,
+                    }
+                    if via_name:
+                        entry["via"] = via_name
+                    _add_cand(entry)
+                if proxy_url and detected_ports:
+                    p_pub, _p_priv, p_scheme, p_path, _p_src = detected_ports[0]
+                    p_entry: dict[str, Any] = {
+                        "url": proxy_url,
+                        "scheme": p_scheme,
+                        "port": p_pub,
+                        "path": p_path,
+                        "source": "proxy",
+                    }
+                    if via_name:
+                        p_entry["via"] = via_name
+                    _add_cand(p_entry)
+
+            # Resolve final primary web_ui
+            web_ui: dict[str, Any] | None = None
+            web_ui_hidden = bool(ov.get("hidden"))
+            web_ui_custom = bool(ov.get("url"))
+
+            if web_ui_hidden:
+                web_ui = None
+            elif web_ui_custom:
+                u = ov["url"]
+                pu = urlparse(u)
+                web_ui = {
+                    "url": u,
+                    "scheme": pu.scheme or "http",
+                    "port": pu.port,
+                    "path": pu.path or "",
+                    "source": "custom",
+                }
+            elif candidates:
+                web_ui = dict(candidates[0])
+
+            c["web_ui"] = web_ui
+            c["web_ui_candidates"] = candidates[:8]
+            c["web_ui_hidden"] = web_ui_hidden
+            c["web_ui_custom"] = web_ui_custom
+            c["proxy_url"] = proxy_url if not is_non_web else None
+
+        with self._env_cache_lock:
+            self._proxy_targets_cache = proxy_targets
+            self._proxy_targets_ts = time.monotonic()
+
+        return host_ips, default_base_host, svc_cfg
+
+    def get_proxy_target(self, container_name: str) -> dict[str, Any] | None:
+        """Resolve a container name to its local 127.0.0.1 upstream port/scheme for ServiceProxy."""
+        now = time.monotonic()
+        with self._env_cache_lock:
+            if (now - self._proxy_targets_ts) < 10.0 and container_name in self._proxy_targets_cache:
+                return dict(self._proxy_targets_cache[container_name])
+        # Refresh container metadata once if cache is stale or missing
+        self.list_containers(include_stats=False)
+        with self._env_cache_lock:
+            target = self._proxy_targets_cache.get(container_name)
+            return dict(target) if target else None
 
     def _fetch_one_inspect(self, cid: str) -> tuple[str, dict[str, Any]]:
         try:
@@ -317,6 +912,7 @@ class DockerManager:
 
         now = time.time()
         containers: list[dict[str, Any]] = []
+        raw_tcp_ports_by_cid: dict[str, list[tuple[int, int]]] = {}
         running_count = paused_count = stopped_count = 0
 
         for item in raw_list:
@@ -361,6 +957,8 @@ class DockerManager:
                 cpu_pct, mem_used, mem_limit, mem_pct = 0.0, 0, 0, 0.0
 
             ports: list[str] = []
+            tcp_pairs: list[tuple[int, int]] = []
+            seen_tcp: set[tuple[int, int]] = set()
             for p in item.get("Ports", []):
                 priv = p.get("PrivatePort")
                 pub = p.get("PublicPort")
@@ -369,10 +967,17 @@ class DockerManager:
                 if pub:
                     prefix = f"{ip}:" if ip and ip not in ("0.0.0.0", "::") else ""
                     entry = f"{prefix}{pub}->{priv}/{proto}"
+                    if str(proto).lower() == "tcp" and priv is not None:
+                        pair = (int(pub), int(priv))
+                        if pair not in seen_tcp:
+                            seen_tcp.add(pair)
+                            tcp_pairs.append(pair)
                 else:
                     entry = f"{priv}/{proto}"
                 if entry not in ports:
                     ports.append(entry)
+            if tcp_pairs:
+                raw_tcp_ports_by_cid[cid] = tcp_pairs
 
             nets_obj = (item.get("NetworkSettings") or {}).get("Networks") or {}
             networks = [
@@ -415,10 +1020,17 @@ class DockerManager:
                 "mem_percent": mem_pct,
             })
 
+        host_ips, default_base_host, svc_cfg = self._enrich_containers_web_ui(
+            containers, inspect_map, raw_tcp_ports_by_cid
+        )
+
         return {
             "available": True,
             "mode": "socket",
             "engine": engine,
+            "host_ips": host_ips,
+            "default_base_host": default_base_host,
+            "service_config": svc_cfg,
             "summary": {
                 "total": len(containers),
                 "running": running_count,
@@ -446,6 +1058,8 @@ class DockerManager:
                         pass
 
         containers: list[dict[str, Any]] = []
+        inspect_map: dict[str, dict[str, Any]] = {}
+        raw_tcp_ports_by_cid: dict[str, list[tuple[int, int]]] = {}
         running_count = paused_count = stopped_count = 0
         now = time.time()
 
@@ -481,6 +1095,15 @@ class DockerManager:
 
             ports_raw = item.get("Ports", "")
             ports = [p.strip() for p in ports_raw.split(",") if p.strip()]
+            tcp_pairs_cli: list[tuple[int, int]] = []
+            for p_str in ports:
+                pm = re.search(r":(\d+)->(\d+)/tcp\b", p_str)
+                if pm:
+                    pair = (int(pm.group(1)), int(pm.group(2)))
+                    if pair not in tcp_pairs_cli:
+                        tcp_pairs_cli.append(pair)
+            if tcp_pairs_cli:
+                raw_tcp_ports_by_cid[cid] = tcp_pairs_cli
             nets_raw = item.get("Networks", "")
             networks = [{"name": n.strip(), "ip": ""} for n in nets_raw.split(",") if n.strip()]
 
@@ -497,6 +1120,7 @@ class DockerManager:
             if irc == 0:
                 try:
                     insp = json.loads(iout)[0]
+                    inspect_map[cid] = insp
                     st_obj = insp.get("State", {})
                     created_ts = _parse_iso_timestamp(insp.get("Created"))
                     started_ts = _parse_iso_timestamp(st_obj.get("StartedAt"))
@@ -553,10 +1177,17 @@ class DockerManager:
                 "mem_percent": mem_pct,
             })
 
+        host_ips, default_base_host, svc_cfg = self._enrich_containers_web_ui(
+            containers, inspect_map, raw_tcp_ports_by_cid
+        )
+
         return {
             "available": True,
             "mode": "cli",
             "engine": {},
+            "host_ips": host_ips,
+            "default_base_host": default_base_host,
+            "service_config": svc_cfg,
             "summary": {
                 "total": len(containers),
                 "running": running_count,

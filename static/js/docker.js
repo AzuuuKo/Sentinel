@@ -12,7 +12,7 @@
     toast,
   } = window.Sentinel;
 
-  let dockerState = { available: true, containers: [], summary: {}, engine: {} };
+  let dockerState = { available: true, containers: [], summary: {}, engine: {}, host_ips: [], default_base_host: "", service_config: { base_host: "", overrides: {} } };
   let demoMode = false;
   let demoContainers = null;
   let filterStatus = "all";
@@ -22,7 +22,100 @@
   let lastFetchMs = Date.now();
   let logsRefreshTimer = null;
   let fetchInFlight = false;
+  let lastHostOptionsSig = "";
   const busyContainers = new Map(); // id -> action label
+
+  const EXT_LINK_ICON = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`;
+
+  function isIpOrLocalhost(host) {
+    if (!host) return false;
+    const h = host.toLowerCase();
+    if (h === "localhost" || h === "127.0.0.1" || h === "::1") return true;
+    return /^\d{1,3}(\.\d{1,3}){3}$/.test(h);
+  }
+
+  function shouldUseProxyForLocal() {
+    const saved = dockerState.service_config?.base_host || "";
+    if (saved === "__proxy__") return true;
+    if (saved) return false;
+    // Auto mode: when accessing Sentinel via a domain (e.g. sentinel.example.com at school),
+    // automatically route local-only services through Sentinel's authenticated reverse proxy!
+    const cur = window.location.hostname || "";
+    return Boolean(cur) && !isIpOrLocalhost(cur);
+  }
+
+  function resolveBaseHost() {
+    const saved = dockerState.service_config?.base_host || "";
+    if (saved === "__browser__") return window.location.hostname || "localhost";
+    if (saved && saved !== "__proxy__") return saved;
+    const cur = window.location.hostname || "";
+    if (isIpOrLocalhost(cur)) return cur;
+    return dockerState.default_base_host || cur || "localhost";
+  }
+
+  function resolveCandidateUrl(cand) {
+    if (!cand) return null;
+    if (cand.url) return cand.url;
+    if (!cand.port) return null;
+    const scheme = cand.scheme || "http";
+    const host = resolveBaseHost();
+    const port = Number(cand.port);
+    const defaultPort = (scheme === "http" && port === 80) || (scheme === "https" && port === 443);
+    const path = cand.path || "";
+    return `${scheme}://${host}${defaultPort ? "" : `:${port}`}${path}`;
+  }
+
+  function resolveWebUiUrl(c) {
+    if (!c || c.web_ui_hidden || !c.web_ui) return null;
+    // Custom override, Docker label, or public Cloudflare Tunnel URL always takes precedence
+    if (c.web_ui.url) return c.web_ui.url;
+    // Local-only port-based service: use Sentinel authenticated proxy when remote / proxy mode
+    if (shouldUseProxyForLocal() && c.proxy_url) {
+      return c.proxy_url;
+    }
+    return resolveCandidateUrl(c.web_ui);
+  }
+
+  function formatUrlShort(url) {
+    if (!url) return "";
+    if (url.startsWith("/svc/")) return url;
+    return url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  }
+
+  function renderHostSelector() {
+    const sel = document.getElementById("docker-service-host");
+    if (!sel) return;
+    const hostIps = dockerState.host_ips || [];
+    const saved = dockerState.service_config?.base_host || "";
+    const curHost = window.location.hostname || "localhost";
+    const autoLabel = isIpOrLocalhost(curHost)
+      ? `UI Mode: Auto (${curHost})`
+      : `UI Mode: Auto (Proxy / Public)`;
+
+    const options = [
+      { value: "", label: autoLabel },
+      { value: "__proxy__", label: "Sentinel Proxy (no VPN)" },
+    ];
+    hostIps.forEach((h) => {
+      const tag = h.kind === "vpn" ? "VPN" : "LAN";
+      options.push({ value: h.ip, label: `${tag} · ${h.ip} (${h.iface})` });
+    });
+    options.push({ value: "__browser__", label: `Browser (${curHost})` });
+    if (saved && !options.some((o) => o.value === saved)) {
+      options.push({ value: saved, label: `Custom · ${saved}` });
+    }
+
+    const sig = JSON.stringify(options);
+    if (sig !== lastHostOptionsSig) {
+      lastHostOptionsSig = sig;
+      sel.innerHTML = options
+        .map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`)
+        .join("");
+    }
+    if (sel.value !== saved) {
+      sel.value = saved;
+    }
+  }
 
   const ACTION_PAST = {
     start: "started",
@@ -61,6 +154,13 @@
         restart_count: 0,
         restart_policy: "unless-stopped",
         ports: ["80->80/tcp", "443->443/tcp"],
+        web_ui: { url: null, scheme: "http", port: 80, path: "", source: "port" },
+        web_ui_candidates: [
+          { url: null, scheme: "http", port: 80, path: "", source: "port" },
+          { url: null, scheme: "https", port: 443, path: "", source: "port" },
+        ],
+        web_ui_hidden: false,
+        web_ui_custom: false,
         networks: [{ name: "edge_net", ip: "172.20.0.10" }],
         mounts_count: 3,
         cpu_percent: 2.4,
@@ -195,6 +295,7 @@
           (c.id || "").toLowerCase().includes(q) ||
           (c.image || "").toLowerCase().includes(q) ||
           (c.ports || []).some((p) => p.toLowerCase().includes(q)) ||
+          (resolveWebUiUrl(c) || "").toLowerCase().includes(q) ||
           (c.state || "").toLowerCase().includes(q)
       );
     }
@@ -220,6 +321,13 @@
     const btns = [];
 
     const lbl = (act, text) => (busyAct === act ? `${ACTION_PROGRESS[act] || "Working"}...` : text);
+    const webUrl = resolveWebUiUrl(c);
+
+    if (isRunning && webUrl) {
+      btns.push(
+        `<a class="${cls} btn-open-ui" href="${escapeHtml(webUrl)}" target="_blank" rel="noopener noreferrer" title="Open Web UI: ${escapeHtml(webUrl)}">${EXT_LINK_ICON}<span>Open UI</span></a>`
+      );
+    }
 
     if (!isRunning && !isPausedState) {
       btns.push(`<button class="${cls} btn-blue" data-act="start" ${nAttr} ${dis}>${lbl("start", "Start")}</button>`);
@@ -238,6 +346,10 @@
     }
     btns.push(`<button class="${cls} btn-ghost" data-act="logs" ${nAttr}>Logs</button>`);
     btns.push(`<button class="${cls} btn-ghost" data-act="inspect" ${nAttr}>Inspect</button>`);
+    if (!demoMode) {
+      const urlTitle = webUrl ? `Configure Web UI URL (${webUrl})` : "Configure Web UI URL";
+      btns.push(`<button class="${cls} btn-ghost" data-act="edit-url" ${nAttr} title="${escapeHtml(urlTitle)}">URL</button>`);
+    }
     btns.push(`<button class="${cls} btn-danger" data-act="remove" ${nAttr} ${dis}>${lbl("remove", "Remove")}</button>`);
     return btns.join("");
   }
@@ -268,6 +380,7 @@
     document.getElementById("dk-engine-ver").textContent =
       dockerState.engine?.version ? `v${dockerState.engine.version}` : demoMode ? "DEMO" : "Docker";
     document.getElementById("nav-docker-badge").textContent = String(summary.running ?? 0);
+    renderHostSelector();
 
     const list = getFilteredContainers();
     const cardsWrap = document.getElementById("docker-cards-view");
@@ -295,6 +408,14 @@
             : c.status || formatDuration(c.age_seconds);
           const healthTag = c.health
             ? `<span class="c-tag ${c.health === "healthy" ? "c-tag-health" : "c-tag-unhealthy"}">${escapeHtml(c.health)}</span>`
+            : "";
+          const webUrl = c.state === "running" ? resolveWebUiUrl(c) : null;
+          const isProxied = Boolean(webUrl && webUrl.startsWith("/svc/"));
+          const viaPart = c.web_ui?.via ? `via ${c.web_ui.via}` : "";
+          const suffixParts = [isProxied ? "proxy" : "", viaPart].filter(Boolean);
+          const urlSuffix = suffixParts.length ? ` · ${suffixParts.join(" · ")}` : "";
+          const urlTag = webUrl
+            ? `<a class="c-tag c-tag-url" href="${escapeHtml(webUrl)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHtml(webUrl)}">&#8599; ${escapeHtml(formatUrlShort(webUrl))}${escapeHtml(urlSuffix)}</a>`
             : "";
           const portTags = (c.ports || [])
             .slice(0, 4)
@@ -352,7 +473,7 @@
               </div>
 
               <div class="c-tags">
-                ${healthTag}${portTags}${netTags}${restartTag}${mountTag}
+                ${urlTag}${healthTag}${portTags}${netTags}${restartTag}${mountTag}
               </div>
 
               <div class="c-actions">
@@ -626,6 +747,109 @@
     document.getElementById("modal-body").innerHTML = summaryCards;
   }
 
+  function openUrlConfigModal(id, name) {
+    const c = (dockerState.containers || []).find((x) => x.id === id || x.name === name);
+    if (!c) return;
+
+    const currentUrl = resolveWebUiUrl(c) || "";
+    const isCustom = Boolean(c.web_ui_custom);
+    const isHidden = Boolean(c.web_ui_hidden);
+    const savedOverrideUrl = dockerState.service_config?.overrides?.[c.name]?.url || "";
+    const candidates = (c.web_ui_candidates || [])
+      .map((cand) => {
+        const u = resolveCandidateUrl(cand);
+        if (!u) return null;
+        const srcLabel =
+          cand.source === "proxy" ? "Sentinel Proxy (no VPN)" :
+          cand.source === "tunnel" ? "Tunnel HTTPS" :
+          cand.source === "shared_network" ? `Shared net (${cand.via || "parent"})` :
+          cand.source === "host_env" ? "Host network" :
+          cand.source === "label" ? "Docker label" : "Direct port";
+        return { url: u, srcLabel };
+      })
+      .filter(Boolean);
+
+    const candHtml = candidates.length
+      ? `<div style="margin-bottom:14px">
+           <div class="c-meta-label" style="margin-bottom:6px">Auto-detected endpoints (click to fill)</div>
+           <div class="url-cand-list">
+             ${candidates
+               .map(
+                 (item) =>
+                   `<button type="button" class="url-cand-chip mono" data-cand-url="${escapeHtml(item.url)}"><span class="url-cand-src">${escapeHtml(item.srcLabel)}</span><span>${escapeHtml(item.url)}</span></button>`
+               )
+               .join("")}
+           </div>
+         </div>`
+      : `<p class="text-muted" style="margin:0 0 12px;font-size:12px">No web interface was auto-detected for this container. Enter a custom URL below to enable the Open UI button.</p>`;
+
+    openModal({
+      title: `Service Web UI — ${c.name}`,
+      sub: isCustom ? "Custom URL override" : isHidden ? "Button hidden" : (currentUrl ? `Auto-detected: ${currentUrl}` : "Not configured"),
+      bodyHtml: `
+        ${candHtml}
+        <div style="margin-bottom:12px">
+          <label class="c-meta-label" for="dk-url-input" style="margin-bottom:6px">Custom Web UI URL</label>
+          <input type="text" id="dk-url-input" class="input mono" style="width:100%" value="${escapeHtml(savedOverrideUrl || currentUrl)}" placeholder="/svc/radarr/ or https://service.example.com" />
+          <div class="text-muted" style="font-size:11.5px;margin-top:5px">Enter any <code class="mono">/svc/...</code> Sentinel proxy path, <code class="mono">http://</code>, or <code class="mono">https://</code> address. Saved per container name.</div>
+        </div>
+        <label class="inline-check">
+          <input type="checkbox" id="dk-url-hidden" ${isHidden ? "checked" : ""} />
+          Hide the "Open UI" button for this container
+        </label>`,
+      footerHtml: `
+        ${(isCustom || isHidden) ? `<button class="btn btn-ghost btn-sm" id="btn-dk-url-reset" style="margin-right:auto">Reset to Auto</button>` : ""}
+        <button class="btn btn-ghost btn-sm" id="btn-dk-url-cancel">Cancel</button>
+        <button class="btn btn-blue btn-sm" id="btn-dk-url-save">Save URL</button>`,
+    });
+
+    const inputEl = document.getElementById("dk-url-input");
+    const hiddenEl = document.getElementById("dk-url-hidden");
+
+    document.querySelectorAll(".url-cand-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        inputEl.value = chip.dataset.candUrl || "";
+        hiddenEl.checked = false;
+        inputEl.focus();
+      });
+    });
+
+    const savePayload = async (payload, okMsg) => {
+      try {
+        const res = await api("/api/docker/service-urls", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        if (res.docker) {
+          dockerState = res.docker;
+          lastFetchMs = Date.now();
+        }
+        closeModal();
+        renderDocker();
+        toast(okMsg);
+      } catch (err) {
+        toast(`Failed to save URL: ${err.message}`, "error");
+      }
+    };
+
+    document.getElementById("btn-dk-url-cancel")?.addEventListener("click", closeModal);
+    document.getElementById("btn-dk-url-reset")?.addEventListener("click", () => {
+      savePayload({ container: c.name, reset: true }, `Reset Web UI URL for "${c.name}" to auto`);
+    });
+    document.getElementById("btn-dk-url-save")?.addEventListener("click", () => {
+      if (hiddenEl.checked) {
+        savePayload({ container: c.name, hidden: true }, `Hidden Open UI button for "${c.name}"`);
+        return;
+      }
+      const urlVal = (inputEl.value || "").trim();
+      if (!urlVal) {
+        savePayload({ container: c.name, reset: true }, `Cleared custom URL for "${c.name}"`);
+        return;
+      }
+      savePayload({ container: c.name, url: urlVal }, `Saved Web UI URL for "${c.name}"`);
+    });
+  }
+
   function handleContainerClick(e) {
     const copyEl = e.target.closest("[data-copy-id]");
     if (copyEl) {
@@ -643,6 +867,7 @@
     if (act === "remove") confirmRemove(id, name);
     else if (act === "logs") openLogsModal(id, name);
     else if (act === "inspect") openInspectModal(id, name);
+    else if (act === "edit-url") openUrlConfigModal(id, name);
     else if (act === "shell") window.SentinelTerminal?.openContainerShell(id, name);
     else runAction(id, name, act);
   }
@@ -677,6 +902,36 @@
     document.getElementById("docker-sort").addEventListener("change", (e) => {
       sortBy = e.target.value;
       renderDocker();
+    });
+
+    document.getElementById("docker-service-host")?.addEventListener("change", async (e) => {
+      const baseHost = e.target.value;
+      if (demoMode) {
+        dockerState.service_config = { ...(dockerState.service_config || {}), base_host: baseHost };
+        renderDocker();
+        return;
+      }
+      try {
+        const res = await api("/api/docker/service-urls", {
+          method: "POST",
+          body: JSON.stringify({ base_host: baseHost }),
+        });
+        if (res.docker) {
+          dockerState = res.docker;
+          lastFetchMs = Date.now();
+        } else {
+          dockerState.service_config = { ...(dockerState.service_config || {}), base_host: baseHost };
+        }
+        renderDocker();
+        const modeMsg =
+          baseHost === "__proxy__" ? "Service UI mode set to Sentinel Proxy (no VPN)" :
+          baseHost === "__browser__" ? `Service UI host set to ${window.location.hostname}` :
+          baseHost ? `Service UI host set to ${baseHost}` :
+          "Service UI mode set to Auto";
+        toast(modeMsg);
+      } catch (err) {
+        toast(`Failed to update UI host: ${err.message}`, "error");
+      }
     });
 
     document.getElementById("docker-view-toggle").addEventListener("click", (e) => {

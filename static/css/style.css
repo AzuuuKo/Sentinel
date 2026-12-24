@@ -593,6 +593,18 @@ html, body {
   background: rgba(255, 71, 111, 0.28);
   color: #fff;
 }
+.btn-open-ui {
+  background: linear-gradient(135deg, #00e5a8, #00d4ff);
+  color: #031018;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 3px 14px rgba(0, 229, 168, 0.26);
+}
+.btn-open-ui:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 18px rgba(0, 212, 255, 0.38);
+}
 .btn-dot {
   width: 7px;
   height: 7px;
@@ -913,8 +925,56 @@ html, body {
   color: var(--text-secondary);
 }
 .c-tag-port { border-color: rgba(0, 212, 255, 0.3); color: var(--blue); }
+.c-tag-url {
+  border-color: rgba(0, 229, 168, 0.42);
+  background: rgba(0, 229, 168, 0.08);
+  color: var(--success);
+  text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.c-tag-url:hover {
+  background: rgba(0, 229, 168, 0.18);
+  border-color: var(--success);
+  color: #fff;
+}
 .c-tag-health { border-color: rgba(0, 229, 168, 0.38); color: var(--success); }
 .c-tag-unhealthy { border-color: rgba(255, 71, 111, 0.45); color: var(--danger); }
+
+.url-cand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.url-cand-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: rgba(8, 11, 24, 0.72);
+  border: 1px solid var(--border);
+  color: var(--blue);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.url-cand-chip:hover {
+  border-color: var(--border-blue);
+  background: rgba(0, 212, 255, 0.1);
+  color: #fff;
+}
+.url-cand-src {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
 
 .c-actions {
   display: flex;
