@@ -10,14 +10,14 @@ DOMAIN="${SENTINEL_DOMAIN:-sentinel.example.com}"
 SENTINEL_DIR="/opt/Sentinel"
 
 echo "==> [1/3] Installing & restarting sentinel.service (127.0.0.1:8095)..."
-install -m 0644 "${SENTINEL_DIR}/sentinel.service" /etc/systemd/system/sentinel.service
+install -m 0644 "${SENTINEL_DIR}/deploy/systemd/sentinel.service" /etc/systemd/system/sentinel.service
 systemctl daemon-reload
 systemctl enable sentinel.service
 systemctl restart sentinel.service
 
 echo "==> [2/3] Updating Apache2 VirtualHost (${DOMAIN})..."
 a2enmod proxy proxy_http proxy_wstunnel headers rewrite >/dev/null
-sed "s/sentinel\.example\.com/${DOMAIN}/g" "${SENTINEL_DIR}/deploy/apache-sentinel.conf" >/etc/apache2/sites-available/sentinel.conf
+sed "s/sentinel\.example\.com/${DOMAIN}/g" "${SENTINEL_DIR}/deploy/apache/sentinel.conf" >/etc/apache2/sites-available/sentinel.conf
 chmod 0644 /etc/apache2/sites-available/sentinel.conf
 a2ensite sentinel.conf >/dev/null
 apache2ctl configtest
@@ -32,4 +32,4 @@ echo "    [OK] Apache2 VirtualHost (${DOMAIN}) returned HTTP ${HTTP_CODE} (expec
 
 echo ""
 echo "Done! Open https://${DOMAIN}/ to access your new Sentinel login page."
-echo "(You can also manage accounts anytime via: python3 ${SENTINEL_DIR}/sentinel_auth.py set-user ob1)"
+echo "(You can also manage accounts anytime via: python3 ${SENTINEL_DIR}/run.py auth set-user ob1)"

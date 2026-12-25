@@ -12,7 +12,7 @@ import subprocess
 import time
 from typing import Any
 
-from .auth import AuthManager
+from ..core.auth import AuthManager
 
 
 FAIL_SSH_RE = re.compile(

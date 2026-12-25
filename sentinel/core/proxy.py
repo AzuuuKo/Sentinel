@@ -17,7 +17,7 @@ import zlib
 from typing import Any
 from urllib.parse import quote, urlparse
 
-from .docker_mgr import DockerManager
+from ..modules.docker import DockerManager
 
 
 # Hop-by-hop headers that must not be forwarded between client and upstream

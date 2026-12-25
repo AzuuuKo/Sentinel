@@ -10,6 +10,8 @@ import time
 import urllib.request
 from typing import Any, Callable
 
+from ..paths import DataLayout, atomic_write_json
+
 
 METRIC_EVAL_INTERVAL_SEC = 5.0
 
@@ -48,10 +50,7 @@ def _fmt_duration(seconds: int) -> str:
 
 
 def _atomic_write_json(path: str, data: Any) -> None:
-    tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2)
-    os.replace(tmp, path)
+    atomic_write_json(path, data)
 
 
 def _send_webhook_sync(url: str, title: str, message: str, severity: str) -> tuple[bool, str]:
@@ -88,11 +87,12 @@ class AlertsManager:
         now_fn: Callable[[], float] | None = None,
     ) -> None:
         self.data_dir = os.path.abspath(data_dir)
+        layout = DataLayout(self.data_dir)
         self.notifier = notifier
         self._now: Callable[[], float] = now_fn or time.time
         self._lock = threading.RLock()
-        self.config_path = os.path.join(self.data_dir, "alerts_config.json")
-        self.history_path = os.path.join(self.data_dir, "alerts_history.json")
+        self.config_path = layout.config_file("alerts.json")
+        self.history_path = layout.state_file("alerts_history.json")
         self._rules: list[dict[str, Any]] = [dict(r) for r in DEFAULT_RULES]
         self._webhook_url: str = ""
         self._active: dict[str, dict[str, Any]] = {}

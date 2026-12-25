@@ -14,16 +14,15 @@ import urllib.request
 from typing import Any
 from urllib.parse import urlparse
 
+from ..paths import DataLayout, atomic_write_json
+
 
 MAX_HEARTBEATS = 60
 MAX_OUTAGES = 200
 
 
 def _atomic_write_json(path: str, data: Any) -> None:
-    tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2)
-    os.replace(tmp, path)
+    atomic_write_json(path, data)
 
 
 def _check_tls_days(hostname: str, port: int = 443, timeout: float = 5.0) -> int | None:
@@ -104,8 +103,9 @@ class UptimeManager:
 
     def __init__(self, data_dir: str, self_port: int = 8095) -> None:
         self.data_dir = os.path.abspath(data_dir)
-        self.monitors_path = os.path.join(self.data_dir, "uptime_monitors.json")
-        self.history_path = os.path.join(self.data_dir, "uptime_history.json")
+        layout = DataLayout(self.data_dir)
+        self.monitors_path = layout.config_file("uptime_monitors.json")
+        self.history_path = layout.state_file("uptime_history.json")
         self._monitors: list[dict[str, Any]] = []
         self._heartbeats: dict[str, list[dict[str, Any]]] = {}
         self._outages: list[dict[str, Any]] = []

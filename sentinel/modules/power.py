@@ -9,16 +9,15 @@ import os
 import time
 from typing import Any
 
+from ..paths import DataLayout, atomic_write_json
+
 
 RAPL_ENERGY_PATH = "/sys/class/powercap/intel-rapl:0/energy_uj"
 RAPL_MAX_PATH = "/sys/class/powercap/intel-rapl:0/max_energy_range_uj"
 
 
 def _atomic_write_json(path: str, data: Any) -> None:
-    tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2)
-    os.replace(tmp, path)
+    atomic_write_json(path, data)
 
 
 def _read_int(path: str) -> int | None:
@@ -58,8 +57,9 @@ class PowerManager:
 
     def __init__(self, data_dir: str) -> None:
         self.data_dir = os.path.abspath(data_dir)
-        self.config_path = os.path.join(self.data_dir, "power_config.json")
-        self.history_path = os.path.join(self.data_dir, "power_history.json")
+        layout = DataLayout(self.data_dir)
+        self.config_path = layout.config_file("power.json")
+        self.history_path = layout.state_file("power_history.json")
 
         self._config: dict[str, Any] = {
             "currency": "€",

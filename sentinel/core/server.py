@@ -14,22 +14,23 @@ import time
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
-from .alerts_mgr import AlertsManager, METRIC_EVAL_INTERVAL_SEC
+from ..modules.alerts import METRIC_EVAL_INTERVAL_SEC, AlertsManager
+from ..modules.backups import BackupsManager
+from ..modules.connections import ConnectionHistoryManager
+from ..modules.docker import DockerManager
+from ..modules.hardware import HardwareInventory
+from ..modules.logs import LogsManager
+from ..modules.monitor import SystemMonitor
+from ..modules.network import NetworkMapper
+from ..modules.notifier import Notifier
+from ..modules.power import PowerManager
+from ..modules.security import SecurityMonitor
+from ..modules.updates import UpdatesManager
+from ..modules.uptime import UptimeManager
+from ..paths import DataLayout, default_data_dir, migrate_legacy_files
 from .auth import AuthManager
-from .backups_mgr import BackupsManager
-from .connections_mgr import ConnectionHistoryManager
-from .docker_mgr import DockerManager
-from .hardware_mgr import HardwareInventory
-from .logs_mgr import LogsManager
-from .monitor import SystemMonitor
-from .network_mgr import NetworkMapper
-from .notifier import Notifier
-from .power_mgr import PowerManager
-from .proxy_mgr import PROXY_SHIM_JS, ServiceProxy
-from .security_mgr import SecurityMonitor
+from .proxy import PROXY_SHIM_JS, ServiceProxy
 from .terminal import PtySession, run_one_shot_command
-from .updates_mgr import UpdatesManager
-from .uptime_mgr import UptimeManager
 
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -101,7 +102,10 @@ class SentinelServer:
         data_dir: str | None = None,
     ) -> None:
         self.static_dir = os.path.abspath(static_dir)
-        self.data_dir = os.path.abspath(data_dir or os.path.dirname(self.static_dir))
+        self.root_dir = os.path.dirname(self.static_dir)
+        self.data_dir = os.path.abspath(data_dir or default_data_dir(self.root_dir))
+        self.data_layout = DataLayout(self.data_dir)
+        migrate_legacy_files(self.root_dir, self.data_dir)
         self.host = host
         self.port = port
         self.auth = AuthManager(self.data_dir)

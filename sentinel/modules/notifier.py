@@ -11,24 +11,11 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from ..paths import DataLayout, atomic_write_json
+
 
 def _atomic_write_private(path: str, data: dict[str, Any]) -> None:
-    tmp = f"{path}.tmp.{os.getpid()}"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=2)
-    except Exception:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-    os.replace(tmp, path)
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
+    atomic_write_json(path, data, mode=0o600)
 
 
 def generate_private_topic() -> str:
@@ -154,7 +141,7 @@ class Notifier:
 
     def __init__(self, data_dir: str, default_click_url: str | None = None) -> None:
         self.data_dir = os.path.abspath(data_dir)
-        self.config_path = os.path.join(self.data_dir, "notifications_config.json")
+        self.config_path = DataLayout(self.data_dir).config_file("notifications.json")
         self._lock = threading.Lock()
         self._deliveries: list[dict[str, Any]] = []
         click_url = default_click_url if default_click_url is not None else os.environ.get("SENTINEL_PUBLIC_URL", "")

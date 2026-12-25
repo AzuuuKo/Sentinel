@@ -6,7 +6,10 @@ __pycache__/
 .venv/
 venv/
 
-# Runtime state, credentials & private configs (NEVER commit!)
+# Runtime data: configs, credentials, sessions, audit logs & history (NEVER commit!)
+data/
+
+# Legacy root-level runtime files (if present before migration)
 auth.json
 .sessions.json
 auth_audit.json

@@ -16,6 +16,8 @@ import time
 from typing import Any
 from urllib.parse import quote, urlparse
 
+from ..paths import DataLayout, atomic_write_json
+
 
 DOCKER_SOCK = os.environ.get("DOCKER_SOCKET", "/var/run/docker.sock")
 
@@ -295,7 +297,7 @@ class DockerManager:
         self.socket_path = socket_path
         self.data_dir = os.path.abspath(data_dir) if data_dir else None
         self.service_config_path = (
-            os.path.join(self.data_dir, "docker_services.json") if self.data_dir else None
+            DataLayout(self.data_dir).config_file("docker_services.json") if self.data_dir else None
         )
         self.docker_bin = shutil.which("docker")
         self._stats_lock = threading.Lock()
@@ -345,11 +347,7 @@ class DockerManager:
     def _save_service_config(self) -> None:
         if not self.service_config_path:
             return
-        os.makedirs(os.path.dirname(self.service_config_path), exist_ok=True)
-        tmp = f"{self.service_config_path}.tmp.{os.getpid()}"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(self._service_config, fh, indent=2)
-        os.replace(tmp, self.service_config_path)
+        atomic_write_json(self.service_config_path, self._service_config)
 
     def get_service_config(self) -> dict[str, Any]:
         with self._cfg_lock:

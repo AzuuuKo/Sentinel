@@ -11,6 +11,8 @@ import secrets
 import time
 from typing import Any
 
+from ..paths import DataLayout, atomic_write_json
+
 
 PBKDF2_ITERATIONS = 310_000
 DEFAULT_SESSION_TTL = 24 * 3600        # 24 hours
@@ -20,22 +22,7 @@ RATE_MAX_FAILURES = 8
 
 
 def _atomic_write_private(path: str, data: dict[str, Any]) -> None:
-    tmp = f"{path}.tmp.{os.getpid()}"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=2)
-    except Exception:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-    os.replace(tmp, path)
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
+    atomic_write_json(path, data, mode=0o600)
 
 
 def _hash_password(password: str, salt: bytes | None = None) -> dict[str, Any]:
@@ -66,9 +53,10 @@ class AuthManager:
 
     def __init__(self, data_dir: str) -> None:
         self.data_dir = os.path.abspath(data_dir)
-        self.users_path = os.path.join(self.data_dir, "auth.json")
-        self.sessions_path = os.path.join(self.data_dir, ".sessions.json")
-        self.audit_path = os.path.join(self.data_dir, "auth_audit.json")
+        layout = DataLayout(self.data_dir)
+        self.users_path = layout.config_file("auth.json")
+        self.sessions_path = layout.state_file("sessions.json")
+        self.audit_path = layout.state_file("auth_audit.json")
         self._users: dict[str, dict[str, Any]] = {}
         self._sessions: dict[str, dict[str, Any]] = {}
         self._failures: dict[str, list[float]] = {}

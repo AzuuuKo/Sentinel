@@ -11,7 +11,7 @@ import subprocess
 import time
 from typing import Any
 
-from .docker_mgr import DockerManager
+from .docker import DockerManager
 
 
 LOG_ROOT = "/var/log"

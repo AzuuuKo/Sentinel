@@ -104,9 +104,9 @@ Open **`http://127.0.0.1:8095`** in your browser. On first launch, SENTINEL disp
 
 You can also manage accounts anytime from the CLI:
 ```bash
-python3 sentinel_auth.py set-user <username>
-python3 sentinel_auth.py list
-python3 sentinel_auth.py delete <username>
+python3 run.py auth set-user <username>
+python3 run.py auth list
+python3 run.py auth delete <username>
 ```
 
 ### Environment Variables
@@ -114,6 +114,7 @@ python3 sentinel_auth.py delete <username>
 | :--- | :--- | :--- |
 | `SENTINEL_HOST` | `0.0.0.0` | Default bind address when `--host` is not passed to `run.py`. |
 | `SENTINEL_PORT` | `8080` | Default listening port when `--port` is not passed to `run.py`. |
+| `SENTINEL_DATA_DIR` | `./data` | Directory storing runtime configs (`config/`) and history/sessions (`state/`). Legacy root-level JSON files are auto-migrated on startup. |
 | `DOCKER_SOCKET` | `/var/run/docker.sock` | Path to the Docker Engine Unix socket. |
 | `SENTINEL_PUBLIC_URL` | *(empty)* | Optional dashboard URL attached as the tap/click link on `ntfy` push notifications. |
 
@@ -121,26 +122,26 @@ python3 sentinel_auth.py delete <username>
 
 ## 🛠 Production Deployment
 
-SENTINEL ships with ready-to-use deployment scripts in [`deploy/`](./deploy):
+SENTINEL ships with ready-to-use deployment assets in [`deploy/`](./deploy):
 
 ### 1. Systemd Service + Apache2 Reverse Proxy (HTTP + WebSocket)
-Edit `User=` / `Group=` in [`sentinel.service`](./sentinel.service) if your Linux user differs, then run:
+Edit `User=` / `Group=` in [`deploy/systemd/sentinel.service`](./deploy/systemd/sentinel.service) if your Linux user differs, then run:
 ```bash
 sudo SENTINEL_DOMAIN=sentinel.example.com /opt/Sentinel/deploy/install.sh
 ```
 This installs `sentinel.service` bound strictly to `127.0.0.1:8095` (with `docker`, `adm`, and `systemd-journal` supplementary groups for non-root read access to Docker and system logs) and configures Apache2 with WebSocket proxying for `/ws/terminal`.
 
 ### 2. Optional: Scoped 1-Click APT Updates from the UI
-Review the target Linux user in [`deploy/enable-apt-updates.sh`](./deploy/enable-apt-updates.sh) (defaults to `ob1`), then run:
+Review the target Linux user in [`deploy/scripts/enable-apt-updates.sh`](./deploy/scripts/enable-apt-updates.sh) (defaults to `ob1`), then run:
 ```bash
-sudo /opt/Sentinel/deploy/enable-apt-updates.sh
+sudo /opt/Sentinel/deploy/scripts/enable-apt-updates.sh
 ```
 Creates a strictly scoped `/etc/sudoers.d/sentinel-apt` rule allowing non-interactive `apt-get` upgrades only — never full root access.
 
 ### 3. Optional: Host Firewall (UFW) + Fail2ban
-Review the LAN/VPN subnet rules in [`deploy/setup-security.sh`](./deploy/setup-security.sh) to match your network, then run:
+Review the LAN/VPN subnet rules in [`deploy/scripts/setup-security.sh`](./deploy/scripts/setup-security.sh) to match your network, then run:
 ```bash
-sudo /opt/Sentinel/deploy/setup-security.sh
+sudo /opt/Sentinel/deploy/scripts/setup-security.sh
 ```
 Installs and configures UFW (lockout-safe defaults preserving SSH, VPN, and LAN/Docker proxy traffic) alongside Fail2ban's `sshd` systemd jail.
 
@@ -166,7 +167,7 @@ Because SENTINEL provides an interactive Linux terminal and Docker container con
 - **Always** keep it bound to `127.0.0.1` behind HTTPS (Apache2 / Nginx / Caddy / Cloudflare Tunnel).
 - Built-in authentication uses **PBKDF2-SHA256** (310,000 iterations), `HttpOnly` + `SameSite=Lax` (`Secure` over HTTPS) session cookies (24h default / 14d remember-me), and IP brute-force rate limiting (8 failed attempts per 5 minutes) with optional push alerts on failures and lockouts.
 - For public internet exposure, pair SENTINEL's built-in login page with **Cloudflare Access (Passkey / Zero Trust)** or access it exclusively over a private VPN (**Tailscale / WireGuard**).
-- Sensitive credentials, sessions, audit logs, and notification secrets (`auth.json`, `.sessions.json`, `auth_audit.json`, `notifications_config.json`) are stored locally with `0600` permissions, and all runtime state/config/history files are excluded from Git via [`.gitignore`](./.gitignore).
+- Sensitive credentials, sessions, audit logs, and notification secrets (`data/config/auth.json`, `data/config/notifications.json`, `data/state/sessions.json`, `data/state/auth_audit.json`) are stored locally with `0600` permissions, and the entire [`data/`](./data) runtime directory is excluded from Git via [`.gitignore`](./.gitignore).
 
 ---
 
@@ -174,32 +175,44 @@ Because SENTINEL provides an interactive Linux terminal and Docker container con
 
 ```text
 Sentinel/
-├── run.py                    # Main CLI entrypoint (--host, --port)
-├── sentinel_auth.py          # CLI user account manager
-├── sentinel.service          # Systemd unit file
-├── deploy/                   # Apache2 vhost, installer, scoped APT & UFW/Fail2ban scripts
-├── sentinel/                 # Zero-dependency Python backend
-│   ├── server.py             # Async HTTP/1.1 + RFC 6455 WebSocket server
-│   ├── auth.py               # PBKDF2-SHA256 auth, sessions, rate limiter & audit log
-│   ├── monitor.py            # /proc & /sys real-time Linux telemetry
-│   ├── terminal.py           # Async PTY session manager
-│   ├── docker_mgr.py         # Parallel Docker Unix-socket client, CLI fallback & stats cache
-│   ├── logs_mgr.py           # Systemd journal, /var/log & Docker log aggregator
-│   ├── uptime_mgr.py         # HTTP/HTTPS availability probes & outage history
-│   ├── alerts_mgr.py         # Alert engine (sustain, hysteresis, cooldowns & smart Docker checks)
-│   ├── notifier.py           # Free phone push dispatcher (ntfy, Telegram, Webhook)
-│   ├── security_mgr.py       # Hardening checks, port mapper & SSH intrusion stats
-│   ├── updates_mgr.py        # APT packages, upgrades & Docker images
-│   ├── hardware_mgr.py       # DMI motherboard/BIOS, CPU, RAM, drives & PCI/USB
-│   ├── network_mgr.py        # Host interfaces, routes, ARP neighbors & Docker nets
-│   ├── connections_mgr.py    # SSH, Sentinel auth, web access & live TCP peers
-│   ├── backups_mgr.py        # Local & rclone backup freshness monitor
-│   └── power_mgr.py          # Real-history electricity consumption & cost engine
-└── static/                   # Vanilla HTML/CSS/JS frontend (no build step)
-    ├── index.html            # Main 13-module SPA shell
-    ├── login.html            # Dark pink-and-blue login & first-run setup page
-    ├── css/style.css         # Obsidian dark pink & blue design system + mobile nav
-    └── js/                   # Modular per-page scripts & Canvas visualizers
+├── run.py                          # Main CLI entrypoint (server & `auth` user management)
+├── deploy/                         # Production deployment & ops assets
+│   ├── install.sh                  # Systemd + Apache2 installer
+│   ├── systemd/sentinel.service    # Systemd unit file
+│   ├── apache/sentinel.conf        # Apache2 VirtualHost (HTTP + WebSocket)
+│   ├── scripts/                    # Scoped APT updates & UFW/Fail2ban hardening scripts
+│   └── backups/                    # Encrypted rclone backup scripts & cron setup
+├── data/                           # Runtime configs & state (gitignored, auto-created)
+│   ├── config/                     # User configs & credentials (auth, alerts, notifications, power, uptime, backups, docker)
+│   └── state/                      # Runtime history, sessions & audit logs
+├── sentinel/                       # Zero-dependency Python backend
+│   ├── __main__.py                 # `python3 -m sentinel` entrypoint
+│   ├── cli.py                      # Unified server & auth CLI
+│   ├── paths.py                    # Centralized DataLayout, atomic JSON I/O & legacy migration
+│   ├── core/                       # Core runtime infrastructure
+│   │   ├── server.py               # Async HTTP/1.1 + RFC 6455 WebSocket server
+│   │   ├── auth.py                 # PBKDF2-SHA256 auth, sessions, rate limiter & audit log
+│   │   ├── proxy.py                # Authenticated reverse proxy for Docker service UIs
+│   │   └── terminal.py             # Async PTY session manager
+│   └── modules/                    # Domain monitoring & management modules
+│       ├── monitor.py              # /proc & /sys real-time Linux telemetry
+│       ├── docker.py               # Parallel Docker Unix-socket client, CLI fallback & stats cache
+│       ├── logs.py                 # Systemd journal, /var/log & Docker log aggregator
+│       ├── uptime.py               # HTTP/HTTPS availability probes & outage history
+│       ├── alerts.py               # Alert engine (sustain, hysteresis, cooldowns & smart Docker checks)
+│       ├── notifier.py             # Free phone push dispatcher (ntfy, Telegram, Webhook)
+│       ├── security.py             # Hardening checks, port mapper & SSH intrusion stats
+│       ├── updates.py              # APT packages, upgrades & Docker images
+│       ├── hardware.py             # DMI motherboard/BIOS, CPU, RAM, drives & PCI/USB
+│       ├── network.py              # Host interfaces, routes, ARP neighbors & Docker nets
+│       ├── connections.py          # SSH, Sentinel auth, web access & live TCP peers
+│       ├── backups.py              # Local & rclone backup freshness monitor
+│       └── power.py                # Real-history electricity consumption & cost engine
+└── static/                         # Vanilla HTML/CSS/JS frontend (no build step)
+    ├── index.html                  # Main 13-module SPA shell
+    ├── login.html                  # Dark pink-and-blue login & first-run setup page
+    ├── css/style.css               # Obsidian dark pink & blue design system + mobile nav
+    └── js/                         # Modular per-page scripts & Canvas visualizers
 ```
 
 ---

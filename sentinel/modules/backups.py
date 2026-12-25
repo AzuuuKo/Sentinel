@@ -12,12 +12,11 @@ import subprocess
 import time
 from typing import Any
 
+from ..paths import DataLayout, atomic_write_json
+
 
 def _atomic_write_json(path: str, data: Any) -> None:
-    tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2)
-    os.replace(tmp, path)
+    atomic_write_json(path, data)
 
 
 def _read_text(path: str) -> str:
@@ -73,12 +72,21 @@ def _scan_rclone_remote(remote: str, config_path: str = "", pattern: str = "") -
     rclone_bin = shutil.which("rclone")
     if not rclone_bin:
         return [], "rclone binary not installed"
-    cmd = [rclone_bin, "lsjson", "--files-only"]
+    cmd = [
+        rclone_bin,
+        "lsjson",
+        "--files-only",
+        "--contimeout", "15s",
+        "--timeout", "30s",
+        "--low-level-retries", "8",
+        "--retries", "3",
+        "--tpslimit", "2",
+    ]
     if config_path and os.path.isfile(config_path):
         cmd.extend(["--config", config_path])
     cmd.append(remote)
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
         if proc.returncode != 0:
             err = (proc.stderr or proc.stdout).strip().splitlines()[-1] if (proc.stderr or proc.stdout).strip() else "rclone failed"
             return [], err[:180]
@@ -143,9 +151,11 @@ class BackupsManager:
 
     def __init__(self, data_dir: str) -> None:
         self.data_dir = os.path.abspath(data_dir)
-        self.config_path = os.path.join(self.data_dir, "backups_config.json")
+        self.config_path = DataLayout(self.data_dir).config_file("backups.json")
         self._jobs: list[dict[str, Any]] = []
         self._last_scan_ts = 0.0
+        self._last_rclone_scan_ts = 0.0
+        self._cached_by_id: dict[str, dict[str, Any]] = {}
         self._cached_results: list[dict[str, Any]] = []
         self._load()
 
@@ -220,6 +230,7 @@ class BackupsManager:
         self._jobs.append(job)
         self._save()
         self._last_scan_ts = 0.0
+        self._last_rclone_scan_ts = 0.0
         return job
 
     def delete_job(self, job_id: str) -> bool:
@@ -228,15 +239,32 @@ class BackupsManager:
         if len(self._jobs) < before:
             self._save()
             self._last_scan_ts = 0.0
+            self._last_rclone_scan_ts = 0.0
+            self._cached_by_id.pop(job_id, None)
             return True
         return False
 
-    def scan_all(self) -> list[dict[str, Any]]:
+    def scan_all(self, include_rclone: bool = True) -> list[dict[str, Any]]:
         now = int(time.time())
         results: list[dict[str, Any]] = []
+        rclone_scanned = 0
         for job in self._jobs:
+            jid = job["id"]
             if job["type"] == "rclone":
+                if not include_rclone and jid in self._cached_by_id:
+                    cached = dict(self._cached_by_id[jid])
+                    latest = cached.get("latest")
+                    if latest and latest.get("mtime"):
+                        age_h = round((now - latest["mtime"]) / 3600.0, 1)
+                        cached["age_hours"] = age_h
+                        if not cached.get("error"):
+                            cached["status"] = "stale" if age_h > float(job.get("max_age_hours", 48)) else "healthy"
+                    results.append(cached)
+                    continue
+                if rclone_scanned > 0:
+                    time.sleep(1.5)
                 files, err = _scan_rclone_remote(job["target"], job.get("rclone_config", ""), job.get("pattern", ""))
+                rclone_scanned += 1
             else:
                 files, err = _scan_local_dir(job["target"], job.get("pattern", ""))
 
@@ -254,7 +282,7 @@ class BackupsManager:
             else:
                 status = "healthy"
 
-            results.append({
+            entry = {
                 **job,
                 "status": status,
                 "error": err,
@@ -263,15 +291,23 @@ class BackupsManager:
                 "latest": latest,
                 "age_hours": age_hours,
                 "recent_files": files[:15],
-            })
+            }
+            self._cached_by_id[jid] = entry
+            results.append(entry)
 
         self._cached_results = results
-        self._last_scan_ts = time.monotonic()
+        now_mono = time.monotonic()
+        self._last_scan_ts = now_mono
+        if include_rclone and rclone_scanned > 0:
+            self._last_rclone_scan_ts = now_mono
         return results
 
     def snapshot(self, force: bool = False) -> dict[str, Any]:
-        if force or not self._cached_results or (time.monotonic() - self._last_scan_ts) > 120:
-            self.scan_all()
+        now_mono = time.monotonic()
+        rclone_due = force or self._last_rclone_scan_ts == 0.0 or (now_mono - self._last_rclone_scan_ts) > 1800
+        local_due = force or not self._cached_results or (now_mono - self._last_scan_ts) > 120
+        if local_due or rclone_due:
+            self.scan_all(include_rclone=rclone_due)
         jobs = self._cached_results
         healthy = sum(1 for j in jobs if j["status"] == "healthy")
         stale = sum(1 for j in jobs if j["status"] == "stale")

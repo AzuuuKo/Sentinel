@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from typing import Any
 
-from .auth import AuthManager
+from ..core.auth import AuthManager
 
 
 APACHE_LOG_RE = re.compile(

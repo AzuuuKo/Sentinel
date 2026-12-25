@@ -1,3 +1,7 @@
-"""Sentinel — Original Linux System Monitor, Web Terminal & Docker Manager."""
+"""SENTINEL — Zero-dependency Linux System Observatory, Web Terminal & Docker Fleet Manager."""
 
-__version__ = "1.0.0"
+from .core.auth import AuthManager
+from .core.server import SentinelServer
+from .paths import DataLayout, default_data_dir
+
+__all__ = ["AuthManager", "DataLayout", "SentinelServer", "default_data_dir"]

@@ -8,7 +8,7 @@ import socket
 import subprocess
 from typing import Any
 
-from .docker_mgr import DockerManager
+from .docker import DockerManager
 
 
 def _run_json(cmd: list[str], timeout: float = 4.0) -> Any:
